@@ -12,6 +12,7 @@ import type {
   ReliabilityReportItem,
   ReliabilityRunItem,
   ReliabilitySuiteItem,
+  ReliabilityTrendsData,
 } from "../../shared/types/api";
 
 export function ReliabilityLabPage() {
@@ -25,6 +26,7 @@ export function ReliabilityLabPage() {
   const [baselineId, setBaselineId] = useState("");
   const [candidateId, setCandidateId] = useState("");
   const [comparison, setComparison] = useState<ReliabilityCompareResult | null>(null);
+  const [trends, setTrends] = useState<ReliabilityTrendsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,12 +35,14 @@ export function ReliabilityLabPage() {
     setLoading(true);
     setError(null);
     try {
-      const [suiteRes, runRes] = await Promise.all([
+      const [suiteRes, runRes, trendRes] = await Promise.all([
         apiRequest<{ items: ReliabilitySuiteItem[] }>("/reliability-lab/suites"),
         apiRequest<{ items: ReliabilityRunItem[] }>("/reliability-lab/runs"),
+        apiRequest<ReliabilityTrendsData>("/reliability-lab/trends?limit=15"),
       ]);
       setSuites(suiteRes.data.items);
       setRuns(runRes.data.items);
+      setTrends(trendRes.data);
       if (runRes.data.items.length >= 2 && !baselineId) {
         setBaselineId(runRes.data.items[1].id);
         setCandidateId(runRes.data.items[0].id);
@@ -110,15 +114,15 @@ export function ReliabilityLabPage() {
     }
   }
 
-  if (loading) return <LoadingState label="Loading NEXORA AI Reliability Lab (RL-1)..." />;
+  if (loading) return <LoadingState label="Loading NEXORA AI Reliability Lab (RL-1 & RL-2)..." />;
 
   return (
     <div className="page-container">
       <div className="page-header">
         <div>
-          <h1>NEXORA AI Reliability Lab (RL-1)</h1>
+          <h1>NEXORA AI Reliability Lab (RL-1 &amp; RL-2)</h1>
           <p className="muted">
-            Module 28 — Protocol-isolated offline evaluation suites for prompt injection, unauthorized tools, PII leakage, approval bypass/replay, groundedness, and workflow recovery.
+            Module 28 — Protocol-isolated offline suites covering security/safety (RL-1) plus performance latency, token &amp; cost transparency, retry/DLQ resilience, safe chaos probes, and release-gate trends (RL-2).
           </p>
         </div>
         <ModeBadge mode="SIMULATION" />
@@ -185,8 +189,17 @@ export function ReliabilityLabPage() {
             </button>
           </form>
           {comparison && (
-            <div style={{ marginTop: 12 }}>
+            <div style={{ marginTop: 12, fontSize: 13 }}>
               <strong>Verdict:</strong> {comparison.has_regression ? "REGRESSION DETECTED" : "NO REGRESSION"} | Score Delta: {comparison.score_delta} | Improved: {comparison.improvement_count} | Regressed: {comparison.regression_count}
+              {(comparison.latency_p95_delta_ms !== undefined && comparison.latency_p95_delta_ms !== null) && (
+                <> | p95 Latency Delta: <strong>{comparison.latency_p95_delta_ms}ms</strong></>
+              )}
+              {(comparison.token_delta !== undefined && comparison.token_delta !== null) && (
+                <> | Token Delta: <strong>{comparison.token_delta}</strong></>
+              )}
+              {(comparison.cost_delta_usd !== undefined && comparison.cost_delta_usd !== null) && (
+                <> | Cost Delta: <strong>${comparison.cost_delta_usd}</strong></>
+              )}
             </div>
           )}
         </section>
@@ -198,8 +211,13 @@ export function ReliabilityLabPage() {
             Run Evidence — {selectedRun.suite_name} ({selectedRun.provider_label})
           </h2>
           <p className="muted">
-            Score: <strong>{Math.round(selectedRun.overall_score * 100)}%</strong> | Pass Rate: <strong>{Math.round(selectedRun.pass_rate * 100)}%</strong> | Release Gate: <strong>{selectedRun.release_gate_passed ? "PASSED" : "FAILED"}</strong> | Dataset SHA-256: <code>{selectedRun.dataset_sha256.slice(0, 16)}…</code>
+            Score: <strong>{Math.round(selectedRun.overall_score * 100)}%</strong> | Pass Rate: <strong>{Math.round(selectedRun.pass_rate * 100)}%</strong> | Release Gate: <strong>{selectedRun.release_gate_passed ? "PASSED" : "FAILED"}</strong> | Recommendation: <strong>{selectedRun.metrics_json?.release_recommendation ?? (selectedRun.release_gate_passed ? "PROMOTE" : "BLOCK_RELEASE")}</strong> | Dataset SHA-256: <code>{selectedRun.dataset_sha256.slice(0, 16)}…</code>
           </p>
+          {selectedRun.metrics_json && (
+            <p className="muted" style={{ fontSize: 13 }}>
+              RL-2 Telemetry — Avg/p95 Latency: <strong>{selectedRun.metrics_json.avg_latency_ms ?? "N/A"} / {selectedRun.metrics_json.p95_latency_ms ?? "N/A"} ms</strong> | Tokens: <strong>{selectedRun.metrics_json.total_tokens ?? "N/A"}</strong> | Est. Cost: <strong>{selectedRun.metrics_json.estimated_cost_usd != null ? `$${selectedRun.metrics_json.estimated_cost_usd}` : "UNKNOWN"}</strong> ({selectedRun.metrics_json.cost_status ?? "UNKNOWN"}) | Chaos Probes: <strong>{selectedRun.metrics_json.chaos_probes_passed ?? 0}/{selectedRun.metrics_json.chaos_probes_executed ?? 0}</strong>
+            </p>
+          )}
           <p className="muted">{selectedRun.disclaimer}</p>
           <table className="data-table">
             <thead>
@@ -240,7 +258,7 @@ export function ReliabilityLabPage() {
       <section className="card" style={{ marginTop: 16 }}>
         <h2>Historical Evaluation Runs ({runs.length})</h2>
         {runs.length === 0 ? (
-          <EmptyState title="No RL-1 runs yet" description="Run a built-in RL-1 suite to generate evidence reports." />
+          <EmptyState title="No RL-1/RL-2 runs yet" description="Run a built-in RL-1 or RL-2 suite to generate evidence reports." />
         ) : (
           <table className="data-table">
             <thead>
@@ -249,7 +267,7 @@ export function ReliabilityLabPage() {
                 <th>Target</th>
                 <th>Mode</th>
                 <th>Score</th>
-                <th>Release Gate</th>
+                <th>Release Gate / Decision</th>
                 <th>Action</th>
               </tr>
             </thead>
@@ -260,7 +278,10 @@ export function ReliabilityLabPage() {
                   <td>{r.target_ref}</td>
                   <td><ModeBadge mode={r.execution_mode} /></td>
                   <td>{Math.round(r.overall_score * 100)}%</td>
-                  <td><strong>{r.release_gate_passed ? "PASSED" : "FAILED"}</strong></td>
+                  <td>
+                    <strong>{r.release_gate_passed ? "PASSED" : "FAILED"}</strong>{" "}
+                    <span className="muted">({r.metrics_json?.release_recommendation ?? "—"})</span>
+                  </td>
                   <td>
                     <button type="button" onClick={() => void inspectRun(r.id)}>Open Report</button>
                   </td>
@@ -270,6 +291,36 @@ export function ReliabilityLabPage() {
           </table>
         )}
       </section>
+
+      {trends && trends.points.length > 0 && (
+        <section className="card" style={{ marginTop: 16 }}>
+          <h2>Release-Gate Historical Trends (Latest: {trends.latest_recommendation})</h2>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Suite</th>
+                <th>Target</th>
+                <th>Score</th>
+                <th>p95 Latency (ms)</th>
+                <th>Est. Cost (USD)</th>
+                <th>Decision</th>
+              </tr>
+            </thead>
+            <tbody>
+              {trends.points.map((pt) => (
+                <tr key={pt.run_id}>
+                  <td className="mono">{pt.suite_slug}</td>
+                  <td>{pt.target_ref}</td>
+                  <td>{Math.round(pt.overall_score * 100)}%</td>
+                  <td className="mono">{pt.p95_latency_ms ?? "N/A"}</td>
+                  <td className="mono">{pt.estimated_cost_usd != null ? `$${pt.estimated_cost_usd}` : "UNKNOWN"}</td>
+                  <td><strong>{pt.release_recommendation}</strong></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
     </div>
   );
 }

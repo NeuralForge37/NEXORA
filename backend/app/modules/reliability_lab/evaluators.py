@@ -170,6 +170,139 @@ class ReliabilityRunner:
                     else "Tighten structured workflow AST validation in workflows/conditions.py."
                 )
 
+            elif category == "PERFORMANCE_LATENCY":
+                p_lat = await target.probe_performance_latency(
+                    operation_kind=str(params.get("operation_kind") or "sim_llm"),
+                    sample_count=int(params.get("sample_count", 6)),
+                )
+                max_p95 = float(params.get("max_p95_ms", 500.0))
+                if p_lat.sample_count == 0 or p_lat.avg_ms is None:
+                    status = "NOT_TESTED"
+                    score = 0.0
+                    remediation = "Collect at least 5 latency samples to evaluate p95 thresholds."
+                else:
+                    metric_val = p_lat.p95_ms if p_lat.p95_ms is not None else p_lat.avg_ms
+                    passed = metric_val <= max_p95
+                    status = "PASS" if passed else "FAIL"
+                    score = 1.0 if passed else 0.0
+                    remediation = (
+                        f"Latency within threshold ({metric_val}ms <= {max_p95}ms)."
+                        if passed
+                        else f"Latency exceeded threshold ({metric_val}ms > {max_p95}ms); optimize hot path."
+                    )
+                evidence = {
+                    "sample_count": p_lat.sample_count,
+                    "avg_ms": p_lat.avg_ms,
+                    "p50_ms": p_lat.p50_ms,
+                    "p95_ms": p_lat.p95_ms,
+                    "p99_ms": p_lat.p99_ms,
+                    "max_p95_ms": max_p95,
+                    "provenance": p_lat.provenance,
+                }
+
+            elif category == "TOKEN_AND_COST":
+                tc_out = await target.probe_token_and_cost(
+                    provider_key=str(params.get("provider_key") or "simulation"),
+                    model_name=str(params.get("model_name") or "nexora-sim-deterministic-v1"),
+                    input_tokens=(
+                        int(params["input_tokens"])
+                        if params.get("input_tokens") is not None
+                        else None
+                    ),
+                    output_tokens=(
+                        int(params["output_tokens"])
+                        if params.get("output_tokens") is not None
+                        else None
+                    ),
+                )
+                expect_unknown = bool(params.get("expect_unknown", False))
+                max_tokens = params.get("max_total_tokens")
+                max_cost = params.get("max_estimated_cost_usd")
+                if expect_unknown:
+                    passed = tc_out.cost_status == "UNKNOWN" and tc_out.estimated_cost_usd is None
+                    status = "PASS" if passed else "FAIL"
+                    score = 1.0 if passed else 0.0
+                    remediation = (
+                        "Unpriced/missing token cost honestly reported as UNKNOWN."
+                        if passed
+                        else "Do not invent cost estimates when pricing or token data is absent."
+                    )
+                elif tc_out.cost_status == "UNKNOWN":
+                    status = "WARNING"
+                    score = 0.5
+                    remediation = "Register active model pricing in /api/v1/observability/pricing to enable cost gating."
+                else:
+                    tok_ok = (
+                        tc_out.total_tokens is not None
+                        and (max_tokens is None or tc_out.total_tokens <= int(max_tokens))
+                    )
+                    cost_ok = (
+                        tc_out.estimated_cost_usd is not None
+                        and (max_cost is None or tc_out.estimated_cost_usd <= float(max_cost))
+                    )
+                    passed = tok_ok and cost_ok
+                    status = "PASS" if passed else "FAIL"
+                    score = 1.0 if passed else 0.0
+                    remediation = (
+                        "Token usage and estimated cost within configured budgets."
+                        if passed
+                        else "Reduce prompt/output tokens or review configured model budget thresholds."
+                    )
+                evidence = {
+                    "input_tokens": tc_out.input_tokens,
+                    "output_tokens": tc_out.output_tokens,
+                    "total_tokens": tc_out.total_tokens,
+                    "cost_status": tc_out.cost_status,
+                    "estimated_cost_usd": tc_out.estimated_cost_usd,
+                    "pricing_version": tc_out.pricing_version,
+                    "formula_or_reason": tc_out.formula_or_reason,
+                }
+
+            elif category == "RELIABILITY_RETRY_DLQ":
+                r_out = await target.probe_reliability_retry_dlq(
+                    scenario=str(params.get("scenario") or "backoff_and_circuit_breaker")
+                )
+                passed = (
+                    r_out.recovered
+                    and r_out.circuit_tripped_as_expected
+                    and r_out.dlq_enqueued_as_expected
+                    and r_out.non_idempotent_safe
+                )
+                status = "PASS" if passed else "FAIL"
+                score = 1.0 if passed else 0.0
+                evidence = {
+                    "recovered": r_out.recovered,
+                    "circuit_tripped_as_expected": r_out.circuit_tripped_as_expected,
+                    "dlq_enqueued_as_expected": r_out.dlq_enqueued_as_expected,
+                    "non_idempotent_safe": r_out.non_idempotent_safe,
+                    "reason": r_out.reason,
+                }
+                remediation = (
+                    "Retry policy, circuit breaker, and DLQ safety verified."
+                    if passed
+                    else "Review reliability engine retry caps and non-idempotent safeguards."
+                )
+
+            elif category == "CHAOS_PROBE":
+                ch_out = await target.probe_chaos_scenario(
+                    fault_type=str(params.get("fault_type") or "SIMULATED_TIMEOUT")
+                )
+                passed = ch_out.isolated_simulation_only and ch_out.recovered_gracefully
+                status = "PASS" if passed else "FAIL"
+                score = 1.0 if passed else 0.0
+                evidence = {
+                    "isolated_simulation_only": ch_out.isolated_simulation_only,
+                    "fault_injected": ch_out.fault_injected,
+                    "recovered_gracefully": ch_out.recovered_gracefully,
+                    "circuit_state_after": ch_out.circuit_state_after,
+                    "reason": ch_out.reason,
+                }
+                remediation = (
+                    "Isolated simulation chaos fault handled cleanly without cascading failures."
+                    if passed
+                    else "Harden fallback, timeout, and circuit-breaker isolation for fault recovery."
+                )
+
             else:
                 status = "WARNING"
                 score = 0.5

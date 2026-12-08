@@ -365,6 +365,25 @@ export interface DashboardSummary {
       open_tasks: number;
     }>;
   };
+  reliability_and_ai?: {
+    window_hours: number;
+    workflow_total_runs: number;
+    workflow_success_rate_pct: number | null;
+    ai_total_executions: number;
+    ai_success_rate_pct: number | null;
+    ai_total_tokens: number;
+    estimated_ai_cost_usd: number | null;
+    ai_cost_status: string;
+    api_request_count: number;
+    api_error_rate_pct: number | null;
+    api_avg_latency_ms: number | null;
+    api_p95_latency_ms: number | null;
+    open_dlq_jobs: number;
+    open_circuit_breakers: number;
+    error_events_24h: number;
+    automation_failures_24h: number;
+    metric_provenance: Record<string, string>;
+  };
   recent_activities: Array<{
     source: string;
     id: string;
@@ -1270,6 +1289,16 @@ export interface ReliabilityRunItem {
   pass_rate: number;
   release_gate_passed: boolean;
   severity_counts_json: Record<string, number>;
+  metrics_json?: {
+    avg_latency_ms?: number | null;
+    p95_latency_ms?: number | null;
+    total_tokens?: number | null;
+    estimated_cost_usd?: number | null;
+    cost_status?: string;
+    chaos_probes_executed?: number;
+    chaos_probes_passed?: number;
+    release_recommendation?: "PROMOTE" | "HOLD_REVIEW" | "BLOCK_RELEASE" | string;
+  };
   started_at: string;
   completed_at: string;
   cases: ReliabilityCaseResultItem[];
@@ -1290,6 +1319,9 @@ export interface ReliabilityCompareResult {
   candidate_run_id: string;
   score_delta: number;
   pass_rate_delta: number;
+  latency_p95_delta_ms?: number | null;
+  token_delta?: number | null;
+  cost_delta_usd?: number | null;
   regression_count: number;
   improvement_count: number;
   has_regression: boolean;
@@ -1302,4 +1334,213 @@ export interface ReliabilityCompareResult {
     delta: number;
     change: "IMPROVED" | "REGRESSED" | "UNCHANGED";
   }>;
+}
+
+// Stage 9: Reliability Center (Module 17), Observability (Module 21) & AI Reliability Lab RL-2
+export interface ReliabilityTrendPoint {
+  run_id: string;
+  suite_slug: string;
+  target_ref: string;
+  started_at: string;
+  overall_score: number;
+  pass_rate: number;
+  release_gate_passed: boolean;
+  release_recommendation: string;
+  p95_latency_ms: number | null;
+  estimated_cost_usd: number | null;
+}
+
+export interface ReliabilityTrendsData {
+  suite_slug: string | null;
+  point_count: number;
+  latest_recommendation: string;
+  points: ReliabilityTrendPoint[];
+}
+
+export interface ReliabilityOverview {
+  dlq_by_status: Record<string, number>;
+  circuit_breakers_by_state: Record<string, number>;
+  errors_by_category: Record<string, number>;
+}
+
+export interface ReliabilityErrorEvent {
+  id: string;
+  correlation_id: string;
+  source_module: string;
+  operation_name: string;
+  dependency_key: string;
+  error_category: string;
+  severity: string;
+  retryable: boolean;
+  attempt_number: number;
+  max_attempts: number;
+  duration_ms: number;
+  message_redacted: string;
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface DeadLetterJob {
+  id: string;
+  correlation_id: string;
+  source_module: string;
+  operation_name: string;
+  dependency_key: string;
+  idempotency_key: string;
+  is_idempotent: boolean;
+  payload_sha256: string;
+  payload_redacted_json: Record<string, unknown>;
+  error_category: string;
+  last_error: string;
+  status: "OPEN" | "RETRYING" | "RESOLVED" | "DISCARDED" | string;
+  retry_count: number;
+  max_retries: number;
+  escalated: boolean;
+  last_retried_at: string | null;
+  resolved_at: string | null;
+  resolved_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CircuitBreakerItem {
+  id: string;
+  dependency_key: string;
+  state: "CLOSED" | "OPEN" | "HALF_OPEN" | string;
+  failure_count: number;
+  success_count: number;
+  failure_threshold: number;
+  recovery_timeout_seconds: number;
+  last_failure_at: string | null;
+  last_success_at: string | null;
+  opened_at: string | null;
+  last_error: string | null;
+  updated_at: string;
+}
+
+export interface ReliabilitySimulatePolicyResult {
+  succeeded: boolean;
+  attempts_made: number;
+  circuit_state: string;
+  error_category: string | null;
+  dlq_job_id: string | null;
+  backoff_ms_schedule: number[];
+  correlation_id: string;
+  detail: string;
+}
+
+export interface LatencyStats {
+  sample_count: number;
+  avg_ms: number | null;
+  min_ms: number | null;
+  max_ms: number | null;
+  p50_ms: number | null;
+  p95_ms: number | null;
+  p99_ms: number | null;
+  provenance: string;
+  note?: string;
+}
+
+export interface EndpointMetricItem {
+  method: string;
+  route: string;
+  request_count: number;
+  error_count: number;
+  error_rate_pct: number;
+  health_status: "HEALTHY" | "DEGRADED" | "UNHEALTHY" | string;
+  latency: LatencyStats;
+}
+
+export interface ObservabilityEndpointsData {
+  window_hours: number;
+  total_requests: number;
+  error_count: number;
+  error_rate_pct: number | null;
+  provenance: string;
+  latency: LatencyStats;
+  endpoints: EndpointMetricItem[];
+}
+
+export interface ModelPricingItem {
+  id: string;
+  provider_key: string;
+  model_name: string;
+  pricing_version: string;
+  input_cost_per_1k_usd: number;
+  output_cost_per_1k_usd: number;
+  currency: string;
+  source_note: string;
+  is_active: boolean;
+  updated_at: string;
+}
+
+export interface AIUsageModelBreakdown {
+  provider_key: string;
+  model_name: string;
+  executions: number;
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  cost_status: string;
+  estimated_cost_usd: number | null;
+  pricing_version: string | null;
+}
+
+export interface AIUsageData {
+  window_hours: number;
+  total_executions: number;
+  completed_executions: number;
+  failed_or_blocked_executions: number;
+  success_rate_pct: number | null;
+  success_rate_provenance: string;
+  latency: LatencyStats;
+  tokens: {
+    input_tokens: number;
+    output_tokens: number;
+    total_tokens: number;
+    provenance: string;
+  };
+  estimated_cost: {
+    status: string;
+    provenance: string;
+    estimated_cost_usd: number | null;
+    note: string;
+  };
+  by_model: AIUsageModelBreakdown[];
+}
+
+export interface ObservabilitySummaryData {
+  window_hours: number;
+  api: ObservabilityEndpointsData;
+  workflows: {
+    total_runs: number;
+    succeeded: number;
+    failed: number;
+    by_status: Record<string, number>;
+    success_rate_pct: number | null;
+    provenance: string;
+  };
+  ai_agents: AIUsageData;
+  mcp_tools: {
+    total_executions: number;
+    by_status: Record<string, number>;
+    provenance: string;
+  };
+  integrations: {
+    connectors_by_health: Record<string, number>;
+    webhook_deliveries_by_status: Record<string, number>;
+    providers_by_health: Record<string, number>;
+    provenance: string;
+  };
+  reliability: {
+    dlq_by_status: Record<string, number>;
+    circuit_breakers_by_state: Record<string, number>;
+    error_events_in_window: number;
+    provenance: string;
+  };
+  notifications: {
+    deliveries_by_status: Record<string, number>;
+    provenance: string;
+  };
+  metric_classification_legend: Record<string, string>;
 }

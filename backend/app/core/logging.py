@@ -76,7 +76,18 @@ SENSITIVE_KEY_MARKERS: tuple[str, ...] = (
 def is_sensitive_key(key: str) -> bool:
     """Return True if a dictionary key represents a credential or secret."""
     lowered = key.strip().lower()
-    if lowered in ("token_type", "key_version", "masked_preview", "secret_id"):
+    if lowered in (
+        "token_type",
+        "key_version",
+        "masked_preview",
+        "secret_id",
+        "input_tokens",
+        "output_tokens",
+        "total_tokens",
+        "max_total_tokens",
+        "token_delta",
+        "tokens",
+    ):
         return False
     return any(marker in lowered for marker in SENSITIVE_KEY_MARKERS)
 

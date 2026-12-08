@@ -88,3 +88,9 @@ Bir aşamanın tamamlanması için:
 - **Statik & Güvenlik Analizi:** `ruff check app tests` (0 hata), `mypy app` (154 dosya, 0 hata), `bandit -r app -q` (0 bulgu), CI YAML & gizli anahtar taraması + ASGI `/api/v1/health/live` duman testi temiz.
 - **Frontend:** `tsc --noEmit` (0 hata), `eslint .` (0 hata), `vitest run` (20/20 test / 7 dosya), `vite build` başarılı.
 - **Dürüstlük Sınırı:** Tüm dahili güvenlik testleri ve RL-1 değerlendirmeleri izole yerel `SIMULATION` hedefleri üzerinde SQLite ile çalıştırılmıştır; harici canlı LLM sağlayıcıları, harici penetrasyon testleri ve yerel PostgreSQL 16 çalışma zamanı doğrulanmamıştır.
+
+### Aşama 9 Doğrulama Özeti (2026-12-08)
+- **Backend Pytest (SQLite `sqlite+aiosqlite`):** **65/65** geçti (Aşama 2–9 tam regresyon + Alembic `0001`–`0008` round-trip, `test_reliability_and_dlq.py`, `test_observability_and_bi.py`, `test_reliability_lab_rl2.py`).
+- **Frontend Vitest & Build:** **23/23** test (8 dosya, `stage9ReliabilityObservability.test.ts` dahil), `tsc --noEmit`, `eslint` ve `vite build` yeşil.
+- **Statik & Güvenlik Kapıları:** `ruff` (0 hata), `mypy` (166 dosya, 0 hata), `bandit` (0 bulgu), CI YAML geçerli, 0 gerçek sır sızıntısı, ASGI `/api/v1/health/live` smoke doğrulandı.
+- **Dürüstlük Sınırı:** Tüm Aşama 9 testleri ve RL-2 chaos/gecikme/maliyet senaryoları izole yerel `SIMULATION` + SQLite üzerinde yürütülmüştür; PostgreSQL 16 çalışma zamanı yalnızca CI/PostgreSQL ortamına aittir.

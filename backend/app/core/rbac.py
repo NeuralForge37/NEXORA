@@ -125,6 +125,11 @@ class Permission(StrEnum):
     RELIABILITY_LAB_READ = "reliability_lab:read"
     RELIABILITY_LAB_MANAGE = "reliability_lab:manage"
     RELIABILITY_LAB_RUN = "reliability_lab:run"
+    # Stage 9: Reliability & Error Handling, Monitoring & Observability
+    RELIABILITY_READ = "reliability:read"
+    RELIABILITY_MANAGE = "reliability:manage"
+    OBSERVABILITY_READ = "observability:read"
+    OBSERVABILITY_MANAGE = "observability:manage"
 
 
 ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
@@ -199,6 +204,10 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.SECURITY_RUN,
             Permission.RELIABILITY_LAB_READ,
             Permission.RELIABILITY_LAB_RUN,
+            Permission.RELIABILITY_READ,
+            Permission.RELIABILITY_MANAGE,
+            Permission.OBSERVABILITY_READ,
+            Permission.OBSERVABILITY_MANAGE,
         }
     ),
     RoleName.AI_ENGINEER: frozenset(
@@ -250,6 +259,8 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.RELIABILITY_LAB_READ,
             Permission.RELIABILITY_LAB_MANAGE,
             Permission.RELIABILITY_LAB_RUN,
+            Permission.RELIABILITY_READ,
+            Permission.OBSERVABILITY_READ,
         }
     ),
     RoleName.AGENT_OPERATOR: frozenset(
@@ -285,6 +296,8 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.APPROVALS_READ,
             Permission.APPROVALS_CREATE,
             Permission.RELIABILITY_LAB_READ,
+            Permission.RELIABILITY_READ,
+            Permission.OBSERVABILITY_READ,
         }
     ),
     RoleName.AUDITOR: frozenset(
@@ -319,6 +332,8 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.APPROVALS_READ,
             Permission.SECURITY_READ,
             Permission.RELIABILITY_LAB_READ,
+            Permission.RELIABILITY_READ,
+            Permission.OBSERVABILITY_READ,
         }
     ),
     RoleName.VIEWER: frozenset(
@@ -342,6 +357,7 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.NOTIFICATIONS_WRITE,
             Permission.APPROVALS_READ,
             Permission.RELIABILITY_LAB_READ,
+            Permission.OBSERVABILITY_READ,
         }
     ),
 }

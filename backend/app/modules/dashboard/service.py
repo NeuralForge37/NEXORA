@@ -53,6 +53,7 @@ class DashboardService:
         workspace_id: str | None = None,
         date_from: date | None = None,
         date_to: date | None = None,
+        telemetry_collector: Any = None,
     ) -> dict[str, Any]:
         start_dt, end_dt = validate_date_range(date_from, date_to)
         now = utcnow()
@@ -363,6 +364,51 @@ class DashboardService:
                     "reason": "No historical records exist in the immediately preceding period for reliable comparison.",
                 }
 
+        from app.modules.observability.service import ObservabilityService
+
+        obs_summary = await ObservabilityService.get_summary(
+            db,
+            organization_id=organization_id,
+            collector=telemetry_collector,
+            window_hours=24,
+        )
+        wf_sec = obs_summary["workflows"]
+        ai_sec = obs_summary["ai_agents"]
+        api_sec = obs_summary["api"]
+        rel_sec = obs_summary["reliability"]
+        dlq_open = int(rel_sec["dlq_by_status"].get("OPEN", 0))
+        cb_open = int(rel_sec["circuit_breakers_by_state"].get("OPEN", 0))
+        failed_automations = int(wf_sec["failed"]) + int(ai_sec["failed_or_blocked_executions"])
+
+        reliability_and_ai = {
+            "window_hours": 24,
+            "workflow_total_runs": wf_sec["total_runs"],
+            "workflow_success_rate_pct": wf_sec["success_rate_pct"],
+            "ai_total_executions": ai_sec["total_executions"],
+            "ai_success_rate_pct": ai_sec["success_rate_pct"],
+            "ai_total_tokens": ai_sec["tokens"]["total_tokens"],
+            "estimated_ai_cost_usd": ai_sec["estimated_cost"]["estimated_cost_usd"],
+            "ai_cost_status": ai_sec["estimated_cost"]["status"],
+            "api_request_count": api_sec["total_requests"],
+            "api_error_rate_pct": api_sec["error_rate_pct"],
+            "api_avg_latency_ms": api_sec["latency"]["avg_ms"],
+            "api_p95_latency_ms": api_sec["latency"]["p95_ms"],
+            "open_dlq_jobs": dlq_open,
+            "open_circuit_breakers": cb_open,
+            "error_events_24h": rel_sec["error_events_in_window"],
+            "automation_failures_24h": failed_automations,
+            "metric_provenance": {
+                "workflow_success_rate_pct": wf_sec["provenance"],
+                "ai_success_rate_pct": ai_sec["success_rate_provenance"],
+                "ai_total_tokens": ai_sec["tokens"]["provenance"],
+                "estimated_ai_cost_usd": ai_sec["estimated_cost"]["provenance"],
+                "api_p95_latency_ms": api_sec["latency"]["provenance"],
+                "open_dlq_jobs": "MEASURED",
+                "open_circuit_breakers": "MEASURED",
+                "automation_failures_24h": "MEASURED",
+            },
+        }
+
         return {
             "scope": {
                 "organization_id": organization_id,
@@ -394,6 +440,7 @@ class DashboardService:
                 "unassigned_tasks": unassigned_tasks,
                 "workload_by_assignee": workload,
             },
+            "reliability_and_ai": reliability_and_ai,
             "recent_activities": merged_activities[:15],
             "period_comparison": period_comparison,
             "metric_definitions": {

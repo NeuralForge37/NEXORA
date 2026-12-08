@@ -135,3 +135,9 @@ Liste uç noktalarında `meta.pagination` (`page`, `page_size`, `total_items`, `
 - **Unified Human Approval Center (`/api/v1/approvals`):** `GET ""` (kuyruk & durum sayıları), `POST ""`, `POST /sweep-expired`, `GET /{id}`, `POST /{id}/decide`, `POST /{id}/consume`, `POST /{id}/cancel`, `POST /{id}/escalate`, `POST /{id}/retry-execution`.
 - **Security Testing Center (`/api/v1/security-testing`):** `GET /categories`, `GET /runs`, `POST /runs`, `GET /runs/{id}`.
 - **NEXORA AI Reliability Lab RL-1 (`/api/v1/reliability-lab`):** `GET/POST /suites`, `GET/POST /runs`, `GET /runs/{id}`, `GET /runs/{id}/report`, `POST /compare`.
+
+### Aşama 9 Uç Noktaları
+- **Reliability & Error Handling Center (`/api/v1/reliability`):** `GET /overview`, `GET /errors`, `GET /circuit-breakers`, `POST /circuit-breakers/{dependency_key}/reset`, `GET /dlq`, `POST /dlq/{job_id}/retry`, `POST /dlq/{job_id}/discard`, `POST /simulate-policy`.
+- **Monitoring & Observability (`/api/v1/observability`):** `GET /summary`, `GET /endpoints`, `GET /ai-usage`, `GET/POST /pricing`.
+- **NEXORA AI Reliability Lab RL-2 (`/api/v1/reliability-lab`):** `GET /trends`, `metrics_json` + `release_recommendation` (`PROMOTE`/`HOLD_REVIEW`/`BLOCK_RELEASE`) ve `POST /compare` içinde `latency_p95_delta_ms`, `token_delta`, `cost_delta_usd`.
+- **Dashboard & Business Reporting Entegrasyonu:** `GET /api/v1/dashboard/summary` (`reliability_and_ai` + `metric_provenance`), `GET /api/v1/reports/reliability-and-ai` ve `GET /api/v1/reports/reliability-and-ai/export`.

@@ -1,4 +1,5 @@
 import {
+  Activity,
   BarChart3,
   Bell,
   BookOpen,
@@ -11,6 +12,7 @@ import {
   FlaskConical,
   FolderKanban,
   GitBranch,
+  HeartPulse,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -178,6 +180,20 @@ export function AppShell() {
             <NavLink to="/security-testing" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
               <ShieldAlert size={17} />
               <span>Security Center</span>
+            </NavLink>
+          )}
+
+          {hasPermission("reliability:read") && (
+            <NavLink to="/reliability" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <HeartPulse size={17} />
+              <span>Reliability &amp; DLQ</span>
+            </NavLink>
+          )}
+
+          {hasPermission("observability:read") && (
+            <NavLink to="/observability" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <Activity size={17} />
+              <span>Observability</span>
             </NavLink>
           )}
 

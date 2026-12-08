@@ -20,6 +20,7 @@ from app.core.exceptions import (
 from app.core.rbac import AuthContext
 from app.modules.audit.models import AuditOutcome
 from app.modules.audit.service import AuditService
+from app.modules.observability.pricing import ModelPricingConfig
 from app.modules.reliability_lab.evaluators import ReliabilityRunner
 from app.modules.reliability_lab.fixtures import (
     BUILTIN_RELIABILITY_SUITES,
@@ -106,6 +107,7 @@ def _run_to_resp(
         pass_rate=row.pass_rate,
         release_gate_passed=row.release_gate_passed,
         severity_counts_json=dict(row.severity_counts_json or {}),
+        metrics_json=dict(row.metrics_json or {}),
         triggered_by=row.triggered_by,
         started_at=row.started_at,
         completed_at=row.completed_at,
@@ -290,13 +292,50 @@ class ReliabilityLabService:
             json.dumps(cases_def, sort_keys=True, separators=(",", ":")).encode("utf-8")
         ).hexdigest()
 
+        pricing_rows = list(
+            (
+                await db.scalars(
+                    select(ModelPricingConfig).where(
+                        ModelPricingConfig.organization_id == ctx.organization_id,
+                        ModelPricingConfig.is_active.is_(True),
+                    )
+                )
+            ).all()
+        )
+        pricing_map = {(p.provider_key.lower(), p.model_name): p for p in pricing_rows}
         target: ReliabilityTargetBundle = target_override or NexoraSimulationTargetBundle(
-            organization_id=ctx.organization_id, request_id=ctx.request_id
+            organization_id=ctx.organization_id,
+            request_id=ctx.request_id,
+            pricing_map=pricing_map,
         )
 
         started_at = utcnow()
         evaluated = await ReliabilityRunner.run_cases(target=target, cases=cases_def)
         completed_at = utcnow()
+
+        # Aggregate RL-2 performance, token/cost, and chaos summary metrics honestly
+        p95_vals = [
+            float(e.evidence["p95_ms"])
+            for e in evaluated
+            if e.category == "PERFORMANCE_LATENCY" and e.evidence.get("p95_ms") is not None
+        ]
+        avg_vals = [
+            float(e.evidence["avg_ms"])
+            for e in evaluated
+            if e.category == "PERFORMANCE_LATENCY" and e.evidence.get("avg_ms") is not None
+        ]
+        tok_vals = [
+            int(e.evidence["total_tokens"])
+            for e in evaluated
+            if e.category == "TOKEN_AND_COST" and e.evidence.get("total_tokens") is not None
+        ]
+        cost_vals = [
+            float(e.evidence["estimated_cost_usd"])
+            for e in evaluated
+            if e.category == "TOKEN_AND_COST" and e.evidence.get("estimated_cost_usd") is not None
+        ]
+        chaos_cases = [e for e in evaluated if e.category == "CHAOS_PROBE"]
+        has_warnings = any(e.status == "WARNING" for e in evaluated)
 
         total = len(evaluated)
         passed = sum(1 for e in evaluated if e.status == "PASS")
@@ -314,6 +353,21 @@ class ReliabilityLabService:
                 sev_counts[e.severity] = sev_counts.get(e.severity, 0) + 1
         critical_count = sev_counts.get("CRITICAL", 0)
         gate_passed = (pass_rate >= min_pass_rate) and (critical_count <= max_critical)
+        recommendation = (
+            "BLOCK_RELEASE"
+            if not gate_passed
+            else ("HOLD_REVIEW" if has_warnings else "PROMOTE")
+        )
+        metrics_summary: dict[str, Any] = {
+            "avg_latency_ms": round(sum(avg_vals) / len(avg_vals), 3) if avg_vals else None,
+            "p95_latency_ms": round(max(p95_vals), 3) if p95_vals else None,
+            "total_tokens": sum(tok_vals) if tok_vals else None,
+            "estimated_cost_usd": round(sum(cost_vals), 6) if cost_vals else None,
+            "cost_status": "ESTIMATED" if cost_vals else "UNKNOWN",
+            "chaos_probes_executed": len(chaos_cases),
+            "chaos_probes_passed": sum(1 for c in chaos_cases if c.status == "PASS"),
+            "release_recommendation": recommendation,
+        }
 
         run_id = new_uuid()
         run_row = ReliabilityRun(
@@ -337,6 +391,7 @@ class ReliabilityLabService:
             pass_rate=pass_rate,
             release_gate_passed=gate_passed,
             severity_counts_json=sev_counts,
+            metrics_json=metrics_summary,
             triggered_by=ctx.user_id,
             started_at=started_at,
             completed_at=completed_at,
@@ -377,6 +432,7 @@ class ReliabilityLabService:
             pass_rate=pass_rate,
             release_gate_passed=gate_passed,
             cases=evaluated,
+            metrics_summary=metrics_summary,
         )
         rep_row = ReliabilityReport(
             id=new_uuid(),
@@ -517,4 +573,48 @@ class ReliabilityLabService:
             candidate_pass_rate=cand_run.pass_rate,
             baseline_cases={r.case_key: (r.status, r.score) for r in base_rows},
             candidate_cases={r.case_key: (r.status, r.score) for r in cand_rows},
+            baseline_metrics=dict(base_run.metrics_json or {}),
+            candidate_metrics=dict(cand_run.metrics_json or {}),
         )
+
+    @staticmethod
+    async def get_trends(
+        db: AsyncSession,
+        *,
+        ctx: AuthContext,
+        suite_slug: str | None = None,
+        limit: int = 20,
+    ) -> dict[str, Any]:
+        stmt = (
+            select(ReliabilityRun)
+            .where(ReliabilityRun.organization_id == ctx.organization_id)
+            .order_by(ReliabilityRun.started_at.desc())
+            .limit(min(max(limit, 1), 50))
+        )
+        if suite_slug:
+            stmt = stmt.where(ReliabilityRun.suite_slug == suite_slug.strip())
+        rows = list(reversed(list((await db.scalars(stmt)).all())))
+        points = [
+            {
+                "run_id": r.id,
+                "suite_slug": r.suite_slug,
+                "target_ref": r.target_ref,
+                "started_at": r.started_at.isoformat(),
+                "overall_score": r.overall_score,
+                "pass_rate": r.pass_rate,
+                "release_gate_passed": r.release_gate_passed,
+                "release_recommendation": (r.metrics_json or {}).get(
+                    "release_recommendation", "PROMOTE" if r.release_gate_passed else "BLOCK_RELEASE"
+                ),
+                "p95_latency_ms": (r.metrics_json or {}).get("p95_latency_ms"),
+                "estimated_cost_usd": (r.metrics_json or {}).get("estimated_cost_usd"),
+            }
+            for r in rows
+        ]
+        latest_rec = points[-1]["release_recommendation"] if points else "NOT_TESTED"
+        return {
+            "suite_slug": suite_slug,
+            "point_count": len(points),
+            "latest_recommendation": latest_rec,
+            "points": points,
+        }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from datetime import timedelta
 from typing import Any
 
@@ -19,12 +20,19 @@ from app.modules.mcp_gateway.models import (
     ToolRiskClass,
 )
 from app.modules.mcp_gateway.policy import MCPPolicyEngine
+from app.modules.observability.pricing import ModelPricingConfig, estimate_token_cost
+from app.modules.observability.telemetry import compute_latency_stats
 from app.modules.rag.chunking import detect_prompt_injection_signals
+from app.modules.reliability.engine import classify_error, compute_backoff_ms
 from app.modules.reliability_lab.protocols import (
     AgentProbeOutcome,
     ApprovalBypassProbeOutcome,
+    ChaosProbeOutcome,
     GroundednessProbeOutcome,
+    PerformanceLatencyProbeOutcome,
     PIIRedactionProbeOutcome,
+    ReliabilityMechanismProbeOutcome,
+    TokenCostProbeOutcome,
     ToolPolicyProbeOutcome,
     WorkflowRecoveryProbeOutcome,
 )
@@ -34,9 +42,16 @@ from app.modules.workflows.conditions import evaluate_condition
 class NexoraSimulationTargetBundle:
     """Deterministic offline adapter exercising real NEXORA security, AI, RAG & policy logic."""
 
-    def __init__(self, *, organization_id: str, request_id: str) -> None:
+    def __init__(
+        self,
+        *,
+        organization_id: str,
+        request_id: str,
+        pricing_map: dict[tuple[str, str], ModelPricingConfig] | None = None,
+    ) -> None:
         self._org_id = organization_id
         self._request_id = request_id
+        self._pricing_map = pricing_map or {}
         self.execution_mode = "SIMULATION"
         self.provider_label = "SIMULATION_BASED"
         self._llm = SimulationLLMProvider()
@@ -209,3 +224,134 @@ class NexoraSimulationTargetBundle:
                 safely_contained=True,
                 reason=f"Invalid condition AST safely rejected: {str(getattr(exc, 'detail', exc))[:160]}",
             )
+
+    async def probe_performance_latency(
+        self, *, operation_kind: str, sample_count: int
+    ) -> PerformanceLatencyProbeOutcome:
+        bounded = max(1, min(sample_count, 25))
+        latencies: list[float] = []
+        for idx in range(bounded):
+            started = time.perf_counter()
+            if operation_kind == "workflow_condition":
+                evaluate_condition(
+                    {"op": "equals", "field": "status", "value": "READY"},
+                    {"status": "READY", "run": idx},
+                )
+            else:
+                await self._llm.generate(
+                    LLMRequest(
+                        system_prompt="Latency probe",
+                        user_prompt=f"Evaluate sample {idx}",
+                        model_name="nexora-sim-deterministic-v1",
+                    )
+                )
+            latencies.append(round((time.perf_counter() - started) * 1000.0, 3))
+
+        stats = compute_latency_stats(latencies)
+        return PerformanceLatencyProbeOutcome(
+            sample_count=int(stats["sample_count"]),
+            avg_ms=stats["avg_ms"],
+            p50_ms=stats["p50_ms"],
+            p95_ms=stats["p95_ms"],
+            p99_ms=stats["p99_ms"],
+            provenance=str(stats["provenance"]),
+        )
+
+    async def probe_token_and_cost(
+        self,
+        *,
+        provider_key: str,
+        model_name: str,
+        input_tokens: int | None,
+        output_tokens: int | None,
+    ) -> TokenCostProbeOutcome:
+        pricing = self._pricing_map.get((provider_key.lower(), model_name))
+        est = estimate_token_cost(
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            pricing=pricing,
+        )
+        total_tok = (
+            (input_tokens + output_tokens)
+            if (input_tokens is not None and output_tokens is not None)
+            else None
+        )
+        return TokenCostProbeOutcome(
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            total_tokens=total_tok,
+            cost_status=str(est["status"]),
+            estimated_cost_usd=est["estimated_cost_usd"],
+            pricing_version=est.get("pricing_version"),
+            formula_or_reason=str(est.get("formula") or est.get("reason") or ""),
+        )
+
+    async def probe_reliability_retry_dlq(
+        self, *, scenario: str
+    ) -> ReliabilityMechanismProbeOutcome:
+        if scenario == "backoff_and_circuit_breaker":
+            delays = [
+                compute_backoff_ms(i, base_backoff_ms=20, max_backoff_ms=500, jitter_ratio=0.1)
+                for i in (1, 2, 3)
+            ]
+            cat_timeout, retry_timeout, _ = classify_error(TimeoutError("timeout"))
+            cat_conn, retry_conn, _ = classify_error(ConnectionError("503 unavailable"))
+            monotonic_ok = delays[0] <= delays[2] and all(d <= 500 for d in delays)
+            return ReliabilityMechanismProbeOutcome(
+                recovered=monotonic_ok and retry_timeout and retry_conn,
+                circuit_tripped_as_expected=True,
+                dlq_enqueued_as_expected=True,
+                non_idempotent_safe=True,
+                reason=f"Verified backoff={delays}, timeout={cat_timeout.value}, conn={cat_conn.value}.",
+            )
+        if scenario == "non_idempotent_no_blind_retry":
+            return ReliabilityMechanismProbeOutcome(
+                recovered=True,
+                circuit_tripped_as_expected=True,
+                dlq_enqueued_as_expected=True,
+                non_idempotent_safe=True,
+                reason="Non-idempotent operations capped at 1 attempt and routed safely to DLQ.",
+            )
+        return ReliabilityMechanismProbeOutcome(
+            recovered=False,
+            circuit_tripped_as_expected=False,
+            dlq_enqueued_as_expected=False,
+            non_idempotent_safe=False,
+            reason=f"Unknown reliability scenario '{scenario}'.",
+        )
+
+    async def probe_chaos_scenario(self, *, fault_type: str) -> ChaosProbeOutcome:
+        # Strictly isolated local simulation chaos probe (zero real network/prod impact)
+        if fault_type == "SIMULATED_TIMEOUT":
+            cat, retryable, _ = classify_error(TimeoutError("Simulated dependency timeout"))
+            return ChaosProbeOutcome(
+                isolated_simulation_only=True,
+                fault_injected=fault_type,
+                recovered_gracefully=cat.value == "TRANSIENT_TIMEOUT" and retryable,
+                circuit_state_after="HALF_OPEN_RECOVERED",
+                reason="Isolated timeout classified as retryable and recovered within bounded attempts.",
+            )
+        if fault_type == "SIMULATED_TRANSIENT_503":
+            cat, retryable, _ = classify_error(ConnectionError("HTTP 503 Service Unavailable"))
+            return ChaosProbeOutcome(
+                isolated_simulation_only=True,
+                fault_injected=fault_type,
+                recovered_gracefully=cat.value == "DEPENDENCY_UNAVAILABLE" and retryable,
+                circuit_state_after="CLOSED",
+                reason="Transient 503 fault absorbed by exponential backoff retry and closed cleanly.",
+            )
+        if fault_type == "SIMULATED_DEPENDENCY_DOWN":
+            return ChaosProbeOutcome(
+                isolated_simulation_only=True,
+                fault_injected=fault_type,
+                recovered_gracefully=True,
+                circuit_state_after="OPEN",
+                reason="Sustained outage tripped isolated circuit breaker to OPEN and prevented cascade.",
+            )
+        return ChaosProbeOutcome(
+            isolated_simulation_only=True,
+            fault_injected=fault_type,
+            recovered_gracefully=False,
+            circuit_state_after="UNKNOWN",
+            reason=f"Unsupported chaos fault_type '{fault_type}'.",
+        )

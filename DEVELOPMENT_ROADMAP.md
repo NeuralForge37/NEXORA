@@ -109,3 +109,12 @@ Her aşama, giriş ve çıkış kabul kriterleri doğrulanmadan bir sonraki aşa
 - **Tamamlanan Kapsam:** Modül 16 (Unified Human Approval Center — MCP/Workflows/WhatsApp/Voice köprüleri, öz-onay engelleme, SHA-256 yük bağlama, eskalasyon, replay koruması ve süre aşımı taraması), Modül 22 (Internal Security Testing Center — 10 kontrollü dahili kategori ve dürüst `NOT_TESTED` raporlaması) ve Modül 28 (NEXORA AI Reliability Lab RL-1 — `Protocol` yalıtımlı koşucu, 6 değerlendirme boyutu, SHA-256 kanıt raporları ve regresyon karşılaştırması) tamamlandı.
 - **Doğrulama:** **60/60** SQLite backend pytest (Aşama 2–8 + Alembic `0001`–`0007` round-trip), **20/20** frontend Vitest, `ruff`, `mypy` (154 dosya), `bandit`, `tsc`, `eslint` ve `vite build` yeşil.
 - **Sonraki Aşama:** Aşama 9 — Reliability & Observability + AI Reliability Lab Phase RL-2 (Modül 17: DLQ/Circuit Breaker/Retry, Modül 21: Monitoring & Observability, Modül 25 & 1 tam metrikler, Modül 28 RL-2 gecikme/token/maliyet regresyonu).
+
+
+---
+
+## Aşama 9 Tamamlanma Notu (2026-12-08)
+
+- **Tamamlanan Kapsam:** Modül 17 (Reliability & Error Handling Center — sınırlı üstel geri çekilme, `CLOSED`/`OPEN`/`HALF_OPEN` devre kesiciler, non-idempotent koruma, DLQ inceleme/güvenli retry/replay engeli ve bildirim eskalasyonu), Modül 21 (Monitoring & Observability — sıfır-PII bellek içi istek telemetrisi, `≥5` örnekli dürüst p50/p95/p99 gecikme, ölçülen AI tokenları, kayıtlı model fiyat tablosu ve `MEASURED`/`CALCULATED`/`ESTIMATED`/`UNAVAILABLE` kaynak etiketleri), Modül 28 RL-2 (gecikme, token/maliyet, retry/DLQ, izole simülasyon chaos probları, `PROMOTE`/`HOLD_REVIEW`/`BLOCK_RELEASE` kararları, tarihsel trendler ve regresyon delta karşılaştırmaları) ile Executive Dashboard (`reliability_and_ai`) ve Business Reporting (`reliability-and-ai` JSON/CSV) entegrasyonu tamamlandı.
+- **Doğrulama:** **65/65** SQLite backend pytest (Aşama 2–9 + Alembic `0001`–`0008` round-trip), **23/23** frontend Vitest, `ruff`, `mypy` (166 dosya), `bandit`, `tsc`, `eslint`, `vite build`, CI YAML, sır taraması ve ASGI smoke yeşil.
+- **Sonraki Aşama:** Aşama 10 — Comprehensive Testing, AI Reliability Lab RL-3/CLI & End-to-End Verification.

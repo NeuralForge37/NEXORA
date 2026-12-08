@@ -27,9 +27,12 @@ from app.modules.integrations.router import router as integrations_router
 from app.modules.marketplace.router import router as marketplace_router
 from app.modules.mcp_gateway.router import router as mcp_router
 from app.modules.notifications.router import router as notifications_router
+from app.modules.observability.router import router as observability_router
+from app.modules.observability.telemetry import RequestTelemetryCollector
 from app.modules.operations.router import router as ops_router
 from app.modules.prompts.router import router as prompts_router
 from app.modules.rag.router import router as rag_router
+from app.modules.reliability.router import router as reliability_router
 from app.modules.reliability_lab.router import router as reliability_lab_router
 from app.modules.reports.router import router as reports_router
 from app.modules.security_testing.router import router as security_testing_router
@@ -58,6 +61,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.db_manager = db_manager
         app.state.vault_cipher = vault_cipher
         app.state.rate_limiter = InMemorySlidingWindowLimiter()
+        app.state.telemetry_collector = RequestTelemetryCollector(
+            max_samples=resolved_settings.observability_max_in_memory_samples
+        )
         try:
             yield
         finally:
@@ -108,6 +114,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(approvals_router)
     api_v1.include_router(security_testing_router)
     api_v1.include_router(reliability_lab_router)
+    api_v1.include_router(reliability_router)
+    api_v1.include_router(observability_router)
     app.include_router(api_v1)
 
     return app

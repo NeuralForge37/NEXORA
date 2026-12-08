@@ -30,6 +30,7 @@ async def get_dashboard_summary(
         workspace_id=workspace_id,
         date_from=date_from,
         date_to=date_to,
+        telemetry_collector=getattr(request.app.state, "telemetry_collector", None),
     )
     return build_envelope(
         summary,

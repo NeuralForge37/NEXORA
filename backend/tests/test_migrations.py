@@ -107,6 +107,10 @@ def test_alembic_upgrade_downgrade_roundtrip(tmp_path: pathlib.Path) -> None:
         "reliability_runs",
         "reliability_case_results",
         "reliability_reports",
+        "reliability_error_events",
+        "dead_letter_jobs",
+        "circuit_breaker_states",
+        "reliability_lab_model_pricing",
         "alembic_version",
     }
     assert expected.issubset(tables)

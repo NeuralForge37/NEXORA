@@ -15,6 +15,7 @@ const REPORT_OPTIONS = [
   { key: "accounts", label: "Customer Accounts Report" },
   { key: "task-performance", label: "Task Completion & Overdue Report" },
   { key: "operational-summary", label: "Operational Performance Summary" },
+  { key: "reliability-and-ai", label: "Reliability & AI Telemetry Report" },
 ];
 
 export function ReportsPage() {

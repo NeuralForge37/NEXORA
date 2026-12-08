@@ -130,3 +130,9 @@ erDiagram
 - **Modül 22 (Security Testing Center):** `security_test_runs`, `security_test_results`.
 - **Modül 28 (NEXORA AI Reliability Lab RL-1):** `reliability_suites`, `reliability_runs`, `reliability_case_results`, `reliability_reports`.
 - **Doğrulama:** `0001`–`0007` `upgrade head -> downgrade base -> upgrade head` yerel SQLite (`sqlite+aiosqlite`) üzerinde doğrulandı; PostgreSQL 16 çalışma zamanı CI/PostgreSQL ortamına aittir.
+
+### Aşama 9 Tabloları (`0008_stage9_reliability_observability_rl2`)
+- **Modül 17 (Reliability & Error Handling):** `reliability_error_events`, `dead_letter_jobs`, `circuit_breaker_states`.
+- **Modül 21 (Observability Pricing Registry):** `reliability_lab_model_pricing` (organizasyon kapsamlı, sürümlü aktif model fiyat tablosu).
+- **Modül 28 (RL-2 Uzantısı):** `reliability_runs` tablosuna `metrics_json` sütunu (`batch_alter_table` ile SQLite ve PostgreSQL uyumlu).
+- **Doğrulama:** `0001`–`0008` `upgrade head -> downgrade base -> upgrade head` yerel SQLite (`sqlite+aiosqlite`) üzerinde doğrulandı; PostgreSQL 16 çalışma zamanı CI/PostgreSQL ortamına aittir.

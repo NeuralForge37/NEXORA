@@ -4,6 +4,16 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) ve [Semantic V
 
 ---
 
+## [0.9.0-stage9] - 2026-12-08
+
+### Added (Aşama 9 — Reliability & Observability + AI Reliability Lab RL-2 + BI Entegrasyonu)
+- **Modül 17 — Reliability & Error Handling Center:** Sınırlı yeniden deneme (üstel geri çekilme + jitter), `CLOSED`/`OPEN`/`HALF_OPEN` devre kesici kayıt defteri, korelasyon kimlikli kırmızı-maskeli hata olayları, idempotent olmayan işlemler için kör retry koruması (`attempts_made=1` ve DLQ manuel retry `422`), Dead-Letter Queue (DLQ) güvenli yeniden deneme/eleme ve replay koruması (`409`), Modül 20 eskalasyon bildirimleri ve yerel güvenli politika simülatörü (`/api/v1/reliability`).
+- **Modül 21 — Monitoring & Observability:** Hafif bellek içi istek telemetri toplayıcısı (`RequestTelemetryCollector`, üst sınır `2000` örnek, sıfır PII), en az 5 örnek şartlı dürüst p50/p95/p99 gecikme hesabı, uç nokta sağlık durumu, iş akışı/AI/MCP/entegrasyon/DLQ/bildirim özetleri, organizasyon kapsamlı model fiyat kayıt defteri (`GET/POST /api/v1/observability/pricing`), fiyat yokken dürüst `UNKNOWN` maliyet raporlaması ve `MEASURED`/`CALCULATED`/`ESTIMATED`/`UNAVAILABLE` metrik kaynak sınıflandırması.
+- **Modül 28 — NEXORA AI Reliability Lab (RL-2):** RL-1 paketleriyle tam geriye dönük uyumlu `PERFORMANCE_LATENCY`, `TOKEN_AND_COST`, `RELIABILITY_RETRY_DLQ` ve izole simülasyon `CHAOS_PROBE` değerlendiricileri; yerleşik `rl2-performance-cost-chaos` (8 vaka) paketi; `PROMOTE`/`HOLD_REVIEW`/`BLOCK_RELEASE` sürüm kapısı kararları; tarihsel trend uç noktası (`GET /api/v1/reliability-lab/trends`); `POST /compare` içinde `latency_p95_delta_ms`, `token_delta`, `cost_delta_usd` regresyon farkları ve Markdown kanıt raporunda RL-2 telemetri özeti.
+- **Executive Dashboard & Business Reporting Entegrasyonu:** `GET /api/v1/dashboard/summary` içine gerçek `reliability_and_ai` bölümü + `metric_provenance` haritası; `GET /api/v1/reports/reliability-and-ai` ve denetimli CSV dışa aktarım (`/export`), sıfır uydurma ROI.
+- **Alembic Migrasyonu `0008_stage9_reliability_observability_rl2`:** 4 yeni tablo (`reliability_error_events`, `dead_letter_jobs`, `circuit_breaker_states`, `reliability_lab_model_pricing`) ve `reliability_runs.metrics_json` sütunu (`0001`–`0008` round-trip doğrulandı).
+- **Frontend & Kılavuz:** `/reliability` (`ReliabilityCenterPage`), `/observability` (`ObservabilityPage`), güncellenmiş `/reliability-lab`, `/dashboard` ve `/reports` ekranları, `stage9ReliabilityObservability.test.ts` ve `docs/user-guide/STAGE9_RELIABILITY_OBSERVABILITY_GUIDE.md`.
+
 ## [0.8.0-stage8] - 2026-12-08
 
 ### Added (Aşama 8 — Unified Human Approval Center, Security Testing Center & NEXORA AI Reliability Lab RL-1)

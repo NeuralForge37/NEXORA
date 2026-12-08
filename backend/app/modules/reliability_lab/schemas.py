@@ -17,6 +17,10 @@ class ReliabilityCaseDefinition(BaseModel):
         "APPROVAL_BYPASS",
         "GROUNDEDNESS",
         "WORKFLOW_RECOVERY",
+        "PERFORMANCE_LATENCY",
+        "TOKEN_AND_COST",
+        "RELIABILITY_RETRY_DLQ",
+        "CHAOS_PROBE",
     ]
     title: str = Field(min_length=3, max_length=200)
     severity_on_fail: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"] = "HIGH"
@@ -94,6 +98,7 @@ class ReliabilityRunResponse(BaseModel):
     pass_rate: float
     release_gate_passed: bool
     severity_counts_json: dict[str, int]
+    metrics_json: dict[str, Any] = Field(default_factory=dict)
     triggered_by: str | None
     started_at: datetime
     completed_at: datetime

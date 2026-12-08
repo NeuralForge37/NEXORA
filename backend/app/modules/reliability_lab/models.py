@@ -81,6 +81,7 @@ class ReliabilityRun(Base, UUIDPrimaryKeyMixin):
     pass_rate: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     release_gate_passed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     severity_counts_json: Mapped[dict[str, int]] = mapped_column(JSON, nullable=False, default=dict)
+    metrics_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True, default=dict)
     triggered_by: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

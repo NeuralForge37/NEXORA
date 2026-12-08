@@ -24,9 +24,11 @@ from app.modules.integrations import models as _integrations_models  # noqa: F40
 from app.modules.marketplace import models as _marketplace_models  # noqa: F401
 from app.modules.mcp_gateway import models as _mcp_models  # noqa: F401
 from app.modules.notifications import models as _notification_models  # noqa: F401
+from app.modules.observability import pricing as _observability_pricing  # noqa: F401
 from app.modules.operations import models as _ops_models  # noqa: F401
 from app.modules.prompts import models as _prompt_models  # noqa: F401
 from app.modules.rag import models as _rag_models  # noqa: F401
+from app.modules.reliability import models as _reliability_models  # noqa: F401
 from app.modules.reliability_lab import models as _reliability_lab_models  # noqa: F401
 from app.modules.security_testing import models as _security_testing_models  # noqa: F401
 from app.modules.vault import models as _vault_models  # noqa: F401

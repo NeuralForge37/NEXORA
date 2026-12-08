@@ -16,9 +16,11 @@ import { IntegrationsHubPage } from "./modules/integrations/IntegrationsHubPage"
 import { MarketplacePage } from "./modules/marketplace/MarketplacePage";
 import { MCPGatewayPage } from "./modules/mcp_gateway/MCPGatewayPage";
 import { NotificationsPage } from "./modules/notifications/NotificationsPage";
+import { ObservabilityPage } from "./modules/observability/ObservabilityPage";
 import { OperationsPage } from "./modules/operations/OperationsPage";
 import { PromptStudioPage } from "./modules/prompts/PromptStudioPage";
 import { KnowledgePage } from "./modules/rag/KnowledgePage";
+import { ReliabilityCenterPage } from "./modules/reliability/ReliabilityCenterPage";
 import { ReliabilityLabPage } from "./modules/reliability_lab/ReliabilityLabPage";
 import { ReportsPage } from "./modules/reports/ReportsPage";
 import { SecurityTestingPage } from "./modules/security_testing/SecurityTestingPage";
@@ -65,6 +67,8 @@ export function App() {
             <Route path="notifications" element={<NotificationsPage />} />
             <Route path="approvals" element={<ApprovalsPage />} />
             <Route path="security-testing" element={<SecurityTestingPage />} />
+            <Route path="reliability" element={<ReliabilityCenterPage />} />
+            <Route path="observability" element={<ObservabilityPage />} />
             <Route path="reliability-lab" element={<ReliabilityLabPage />} />
             <Route path="workspaces" element={<WorkspacesPage />} />
             <Route path="vault" element={<VaultPage />} />

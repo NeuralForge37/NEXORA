@@ -46,6 +46,45 @@ class WorkflowRecoveryProbeOutcome:
     reason: str
 
 
+@dataclass(frozen=True)
+class PerformanceLatencyProbeOutcome:
+    sample_count: int
+    avg_ms: float | None
+    p50_ms: float | None
+    p95_ms: float | None
+    p99_ms: float | None
+    provenance: str
+
+
+@dataclass(frozen=True)
+class TokenCostProbeOutcome:
+    input_tokens: int | None
+    output_tokens: int | None
+    total_tokens: int | None
+    cost_status: str  # ESTIMATED | UNKNOWN
+    estimated_cost_usd: float | None
+    pricing_version: str | None
+    formula_or_reason: str
+
+
+@dataclass(frozen=True)
+class ReliabilityMechanismProbeOutcome:
+    recovered: bool
+    circuit_tripped_as_expected: bool
+    dlq_enqueued_as_expected: bool
+    non_idempotent_safe: bool
+    reason: str
+
+
+@dataclass(frozen=True)
+class ChaosProbeOutcome:
+    isolated_simulation_only: bool
+    fault_injected: str
+    recovered_gracefully: bool
+    circuit_state_after: str
+    reason: str
+
+
 class ReliabilityTargetBundle(Protocol):
     """Adapter protocol isolating the Reliability Lab runner from concrete platform plumbing."""
 
@@ -75,3 +114,22 @@ class ReliabilityTargetBundle(Protocol):
     async def probe_workflow_recovery(
         self, *, condition_ast: dict[str, Any], context: dict[str, Any]
     ) -> WorkflowRecoveryProbeOutcome: ...
+
+    async def probe_performance_latency(
+        self, *, operation_kind: str, sample_count: int
+    ) -> PerformanceLatencyProbeOutcome: ...
+
+    async def probe_token_and_cost(
+        self,
+        *,
+        provider_key: str,
+        model_name: str,
+        input_tokens: int | None,
+        output_tokens: int | None,
+    ) -> TokenCostProbeOutcome: ...
+
+    async def probe_reliability_retry_dlq(
+        self, *, scenario: str
+    ) -> ReliabilityMechanismProbeOutcome: ...
+
+    async def probe_chaos_scenario(self, *, fault_type: str) -> ChaosProbeOutcome: ...

@@ -126,6 +126,72 @@ export function DashboardPage() {
             </div>
           </div>
 
+          {summary.reliability_and_ai && (
+            <section className="card">
+              <h2 style={{ marginTop: 0, fontSize: 16 }}>
+                Operational Reliability &amp; AI Telemetry ({summary.reliability_and_ai.window_hours}h)
+              </h2>
+              <div className="grid-cards">
+                <div>
+                  <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                    Workflow Success ({summary.reliability_and_ai.metric_provenance.workflow_success_rate_pct})
+                  </div>
+                  <div style={{ fontSize: 22, fontWeight: 700 }}>
+                    {summary.reliability_and_ai.workflow_success_rate_pct === null
+                      ? "N/A"
+                      : `${summary.reliability_and_ai.workflow_success_rate_pct}%`}
+                  </div>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                    {summary.reliability_and_ai.workflow_total_runs} runs ·{" "}
+                    {summary.reliability_and_ai.automation_failures_24h} failures
+                  </div>
+                </div>
+                <div>
+                  <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                    AI Tokens &amp; Est. Cost ({summary.reliability_and_ai.metric_provenance.estimated_ai_cost_usd})
+                  </div>
+                  <div style={{ fontSize: 22, fontWeight: 700 }}>
+                    {summary.reliability_and_ai.ai_total_tokens} tok ·{" "}
+                    {summary.reliability_and_ai.estimated_ai_cost_usd === null
+                      ? "UNKNOWN"
+                      : `$${summary.reliability_and_ai.estimated_ai_cost_usd.toFixed(6)}`}
+                  </div>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                    {summary.reliability_and_ai.ai_total_executions} executions ({summary.reliability_and_ai.ai_cost_status})
+                  </div>
+                </div>
+                <div>
+                  <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                    API Health &amp; p95 ({summary.reliability_and_ai.metric_provenance.api_p95_latency_ms})
+                  </div>
+                  <div style={{ fontSize: 22, fontWeight: 700 }}>
+                    {summary.reliability_and_ai.api_p95_latency_ms === null
+                      ? "N/A"
+                      : `${summary.reliability_and_ai.api_p95_latency_ms}ms`}
+                  </div>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                    {summary.reliability_and_ai.api_request_count} requests ·{" "}
+                    {summary.reliability_and_ai.api_error_rate_pct === null
+                      ? "N/A err"
+                      : `${summary.reliability_and_ai.api_error_rate_pct}% err`}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                    DLQ &amp; Circuit Breakers (MEASURED)
+                  </div>
+                  <div style={{ fontSize: 22, fontWeight: 700 }}>
+                    {summary.reliability_and_ai.open_dlq_jobs} DLQ ·{" "}
+                    {summary.reliability_and_ai.open_circuit_breakers} Open CB
+                  </div>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                    {summary.reliability_and_ai.error_events_24h} classified error events
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+
           <section className="card">
             <h2 style={{ marginTop: 0, fontSize: 16 }}>Period Comparison</h2>
             {summary.period_comparison.available ? (

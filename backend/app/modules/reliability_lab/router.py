@@ -120,3 +120,20 @@ async def compare_reliability_runs(
         request_id=ctx.request_id,
         execution_mode="SIMULATION",
     )
+
+
+@router.get("/trends")
+async def get_reliability_trends(
+    ctx: Annotated[AuthContext, Depends(require_permission(Permission.RELIABILITY_LAB_READ))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    suite_slug: str | None = Query(default=None),
+    limit: int = Query(default=20, ge=1, le=50),
+):
+    data = await ReliabilityLabService.get_trends(
+        db, ctx=ctx, suite_slug=suite_slug, limit=limit
+    )
+    return build_envelope(
+        data,
+        request_id=ctx.request_id,
+        execution_mode="SIMULATION",
+    )

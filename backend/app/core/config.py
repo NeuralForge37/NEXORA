@@ -96,6 +96,15 @@ class Settings(BaseSettings):
     security_testing_allow_external_targets: bool = False
     reliability_lab_max_cases_per_run: int = Field(default=50, ge=1, le=200)
 
+    # Stage 9: Reliability & Error Handling, Monitoring & Observability, RL-2
+    reliability_default_max_attempts: int = Field(default=3, ge=1, le=10)
+    reliability_default_base_backoff_ms: int = Field(default=50, ge=5, le=5000)
+    reliability_default_max_backoff_ms: int = Field(default=1000, ge=50, le=30000)
+    reliability_default_timeout_seconds: float = Field(default=15.0, ge=0.1, le=120.0)
+    circuit_breaker_failure_threshold: int = Field(default=3, ge=1, le=50)
+    circuit_breaker_recovery_seconds: int = Field(default=30, ge=1, le=3600)
+    observability_max_in_memory_samples: int = Field(default=2000, ge=100, le=20000)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _parse_cors_origins(cls, value: object) -> list[str]:

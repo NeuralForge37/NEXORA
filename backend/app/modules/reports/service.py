@@ -36,6 +36,7 @@ class ReportKey(StrEnum):
     ACCOUNTS = "accounts"
     TASK_PERFORMANCE = "task-performance"
     OPERATIONAL_SUMMARY = "operational-summary"
+    RELIABILITY_AND_AI = "reliability-and-ai"
 
 
 class ReportingService:
@@ -444,6 +445,78 @@ class ReportingService:
             ],
         }
 
+    @staticmethod
+    async def reliability_and_ai_report(
+        db: AsyncSession,
+        *,
+        organization_id: str,
+        workspace_id: str | None = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
+    ) -> dict[str, Any]:
+        validate_date_range(date_from, date_to)
+        from app.modules.observability.service import ObservabilityService
+
+        window_hours = 24
+        if date_from and date_to:
+            window_hours = max(24, min(720, ((date_to - date_from).days + 1) * 24))
+        obs = await ObservabilityService.get_summary(
+            db, organization_id=organization_id, collector=None, window_hours=window_hours
+        )
+        rows = [
+            {
+                "metric": "workflow_success_rate_pct",
+                "value": obs["workflows"]["success_rate_pct"],
+                "provenance": obs["workflows"]["provenance"],
+                "detail": f"{obs['workflows']['succeeded']}/{obs['workflows']['total_runs']} workflows succeeded",
+            },
+            {
+                "metric": "ai_execution_success_rate_pct",
+                "value": obs["ai_agents"]["success_rate_pct"],
+                "provenance": obs["ai_agents"]["success_rate_provenance"],
+                "detail": f"{obs['ai_agents']['completed_executions']}/{obs['ai_agents']['total_executions']} AI runs completed",
+            },
+            {
+                "metric": "ai_total_tokens",
+                "value": obs["ai_agents"]["tokens"]["total_tokens"],
+                "provenance": obs["ai_agents"]["tokens"]["provenance"],
+                "detail": f"in={obs['ai_agents']['tokens']['input_tokens']}, out={obs['ai_agents']['tokens']['output_tokens']}",
+            },
+            {
+                "metric": "estimated_ai_cost_usd",
+                "value": obs["ai_agents"]["estimated_cost"]["estimated_cost_usd"],
+                "provenance": obs["ai_agents"]["estimated_cost"]["provenance"],
+                "detail": obs["ai_agents"]["estimated_cost"]["note"],
+            },
+            {
+                "metric": "open_dlq_jobs",
+                "value": obs["reliability"]["dlq_by_status"].get("OPEN", 0),
+                "provenance": "MEASURED",
+                "detail": f"Error events in window: {obs['reliability']['error_events_in_window']}",
+            },
+            {
+                "metric": "open_circuit_breakers",
+                "value": obs["reliability"]["circuit_breakers_by_state"].get("OPEN", 0),
+                "provenance": "MEASURED",
+                "detail": f"States: {obs['reliability']['circuit_breakers_by_state']}",
+            },
+        ]
+        return {
+            "report_key": ReportKey.RELIABILITY_AND_AI.value,
+            "title": "Operational Reliability & AI Usage Report",
+            "generated_at": utcnow().isoformat(),
+            "scope": {
+                "organization_id": organization_id,
+                "workspace_id": workspace_id,
+                "window_hours": window_hours,
+            },
+            "summary": obs,
+            "rows": rows,
+            "unavailable_metrics": [
+                "Dollar ROI / time-saved financial value is intentionally NOT fabricated without verified customer wage/SLA inputs."
+            ],
+        }
+
     @classmethod
     async def generate_report(
         cls,
@@ -469,6 +542,10 @@ class ReportingService:
             )
         if report_key == ReportKey.TASK_PERFORMANCE:
             return await cls.task_performance_report(
+                db, organization_id=organization_id, workspace_id=workspace_id, date_from=date_from, date_to=date_to
+            )
+        if report_key == ReportKey.RELIABILITY_AND_AI:
+            return await cls.reliability_and_ai_report(
                 db, organization_id=organization_id, workspace_id=workspace_id, date_from=date_from, date_to=date_to
             )
         return await cls.operational_summary_report(
