@@ -48,6 +48,21 @@ class Permission(StrEnum):
     SYSTEM_READ = "system:read"
     SYSTEM_ADMIN = "system:admin"
     CAPABILITIES_READ = "capabilities:read"
+    # Stage 3: CRM, Operations, Data Management, Dashboard & Reporting
+    CRM_READ = "crm:read"
+    CRM_WRITE = "crm:write"
+    CRM_ARCHIVE = "crm:archive"
+    CRM_IMPORT = "crm:import"
+    CRM_EXPORT = "crm:export"
+    OPS_READ = "ops:read"
+    OPS_WRITE = "ops:write"
+    OPS_ASSIGN = "ops:assign"
+    OPS_MANAGE = "ops:manage"
+    DATA_IMPORT = "data:import"
+    DATA_EXPORT = "data:export"
+    DASHBOARD_READ = "dashboard:read"
+    REPORTS_READ = "reports:read"
+    REPORTS_EXPORT = "reports:export"
 
 
 ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
@@ -63,6 +78,20 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.VAULT_READ_META,
             Permission.AUDIT_READ,
             Permission.CAPABILITIES_READ,
+            Permission.CRM_READ,
+            Permission.CRM_WRITE,
+            Permission.CRM_ARCHIVE,
+            Permission.CRM_IMPORT,
+            Permission.CRM_EXPORT,
+            Permission.OPS_READ,
+            Permission.OPS_WRITE,
+            Permission.OPS_ASSIGN,
+            Permission.OPS_MANAGE,
+            Permission.DATA_IMPORT,
+            Permission.DATA_EXPORT,
+            Permission.DASHBOARD_READ,
+            Permission.REPORTS_READ,
+            Permission.REPORTS_EXPORT,
         }
     ),
     RoleName.AI_ENGINEER: frozenset(
@@ -72,6 +101,11 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.WORKSPACES_WRITE,
             Permission.VAULT_READ_META,
             Permission.CAPABILITIES_READ,
+            Permission.CRM_READ,
+            Permission.OPS_READ,
+            Permission.OPS_WRITE,
+            Permission.DASHBOARD_READ,
+            Permission.REPORTS_READ,
         }
     ),
     RoleName.AGENT_OPERATOR: frozenset(
@@ -79,6 +113,12 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.ORG_READ,
             Permission.WORKSPACES_READ,
             Permission.CAPABILITIES_READ,
+            Permission.CRM_READ,
+            Permission.CRM_WRITE,
+            Permission.OPS_READ,
+            Permission.OPS_WRITE,
+            Permission.DASHBOARD_READ,
+            Permission.REPORTS_READ,
         }
     ),
     RoleName.AUDITOR: frozenset(
@@ -92,6 +132,10 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.AUDIT_VERIFY,
             Permission.SYSTEM_READ,
             Permission.CAPABILITIES_READ,
+            Permission.CRM_READ,
+            Permission.OPS_READ,
+            Permission.DASHBOARD_READ,
+            Permission.REPORTS_READ,
         }
     ),
     RoleName.VIEWER: frozenset(
@@ -99,6 +143,10 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.ORG_READ,
             Permission.WORKSPACES_READ,
             Permission.CAPABILITIES_READ,
+            Permission.CRM_READ,
+            Permission.OPS_READ,
+            Permission.DASHBOARD_READ,
+            Permission.REPORTS_READ,
         }
     ),
 }

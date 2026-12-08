@@ -4,21 +4,21 @@ Her aşama, giriş ve çıkış kabul kriterleri doğrulanmadan bir sonraki aşa
 
 ---
 
-## Aşama 1 — Architecture, Discovery & Foundation *(Mevcut Aşama)*
+## Aşama 1 — Architecture, Discovery & Foundation *(Tamamlandı — `081e600`)*
 - **Kapsam:** Çalışma alanı, donanım, araç zinciri, lisans/kota keşfi; 12 kök yönetişim belgesi; klasör yapısı; `.gitignore`, `.env.example`, güvenli başlangıç iskeleti.
 - **Giriş Kriteri:** Temiz proje klasörü.
 - **Doğrulama:** Tüm 12 belge, 27 modül kaydı, 30 beceri matrisi ve gizli bilgi taraması doğrulaması.
 - **Çıkış Kriteri:** Tüm belgeler tutarlı, yerel Git reposu hazır, sıfır sızıntı.
 
-## Aşama 2 — Platform Foundation
-- **Modüller:** 14 (Authentication & RBAC), 4 (Workspace Management), 15 (Secrets Vault), 18 (Audit Trail & Logging çekirdeği), 23 (Deployment & Environment çekirdeği).
-- **Kapsam:** `uv` ile Python 3.12 sanal ortamı, FastAPI + SQLAlchemy 2.x + Alembic çekirdeği (PostgreSQL+pgvector & SQLite fallback), Argon2id + JWT + RBAC + Tenant izolasyonu, Fernet/AES Secrets Vault, React+TS+Vite arayüz iskeleti + Login/Workspace/Users/Vault ekranları, GitHub Actions CI + Docker Compose profilleri.
-- **Doğrulama:** Auth/RBAC/Tenant-isolation/Vault unit+integration+API testleri; `npm.cmd run build`; Alembic upgrade/downgrade testi.
+## Aşama 2 — Platform Foundation *(Tamamlandı — `c0a6dc5`)*
+- **Modüller:** 14 (Authentication & RBAC), 4 (Workspace Management), 15 (Secrets Vault — saf AES-256-GCM), 18 (Audit Trail & Logging çekirdeği), 23 (Deployment & Environment çekirdeği).
+- **Kapsam:** `uv` ile Python 3.12 sanal ortamı, FastAPI + SQLAlchemy 2.x + Alembic çekirdeği (PostgreSQL+pgvector uyumlu & SQLite fallback), Argon2id + JWT + RBAC + Tenant izolasyonu, AES-256-GCM Secrets Vault, React+TS+Vite arayüz iskeleti + Login/Workspace/Users/Vault ekranları, GitHub Actions CI.
+- **Doğrulama:** 16/16 SQLite pytest, ruff, mypy, bandit, Alembic upgrade/downgrade, frontend tsc/lint/vitest/build yeşil.
 
-## Aşama 3 — Business Management Modules
-- **Modüller:** 1 (Executive Dashboard), 2 (CRM Management), 3 (Business Operations Management), 19 (Data Management), 25 (Business Reporting & Analytics temel).
-- **Kapsam:** CRM kişiler/firmalar/fırsatlar/aktiviteler CRUD, operasyon süreç ve görev durum makinesi, CSV/JSON içe/dışa aktarma (PII politikasıyla), gerçek veritabanı KPI'ları gösteren Executive Dashboard.
-- **Doğrulama:** CRUD, durum geçişi, RBAC, import/export ve dashboard API + UI testleri.
+## Aşama 3 — Business Management Modules *(Tamamlandı)*
+- **Modüller:** 1 (Executive Dashboard), 2 (CRM Management), 3 (Business Operations Management), 19 (Data Management), 25 (Business Reporting & Analytics).
+- **Kapsam:** CRM şirket/kişi/lead/fırsat/pipeline/aktivite CRUD & lead dönüşümü, operasyon iş akışı/proje/görev/alt görev/yorum/dahili bildirim, güvenli CSV önizleme/transactional içe aktarım/formül-korumalı dışa aktarım, canlı SQL Executive Dashboard, 5 iş raporu ve `docs/prompt-library/`.
+- **Doğrulama:** 24/24 SQLite pytest (Aşama 2 + Aşama 3 + E2E + Alembic `0002`), ruff, mypy, bandit, frontend tsc/lint/vitest/build yeşil.
 
 ## Aşama 4 — AI Core & Agent Engine
 - **Modüller:** 5 (AI Agent Engine), 6 (RAG Knowledge System), 7 (Prompt Engineering Studio), 8 (AI Evaluation & Testing).

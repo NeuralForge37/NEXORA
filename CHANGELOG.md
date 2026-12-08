@@ -4,6 +4,23 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) ve [Semantic V
 
 ---
 
+## [0.3.0-stage3] - 2026-12-08
+
+### Added (Aşama 3 — Business Management & Operational Intelligence)
+- **Modül 2 — CRM Management:** `crm_companies`, `crm_contacts`, `crm_leads`, `crm_opportunities` (Decimal parasal alanlar), `crm_activities`; yinelenen kayıt tespiti, atomik lead→fırsat dönüşümü, kontrollü pipeline aşama geçişleri, arama/sıralama/sayfalama, arşivleme ve audit kayıtları.
+- **Modül 3 — Business Operations Management:** `ops_workflows`, `ops_projects`, `ops_tasks` (alt görev / subtask destekli), `ops_task_comments`, `ops_task_activities`, `ops_notification_events` (`SIMULATION_INTERNAL`, harici teslim iddiası yok); kontrollü iş akışı durum geçişleri, vadesi geçmiş görev tespiti, yetkili görev ataması.
+- **Modül 19 — Data Management:** Güvenli UTF-8 CSV önizleme, sütun eşleme, atomik transactional içe aktarma/rollback, yinelenen kayıt politikası (`SKIP`/`ERROR`), path traversal ve magic-byte doğrulaması, CSV formül enjeksiyonuna karşı korumalı (`'`) dışa aktarım ve audit kaydı.
+- **Modül 1 — Executive Dashboard:** Canlı SQL agregasyonları (`GET /api/v1/dashboard/summary`), ekip iş yükü, son aktiviteler, dürüst boş durum ve tarihsel dönem karşılaştırma açıklamaları.
+- **Modül 25 — Business Reporting & Analytics:** 5 standart iş raporu (`sales-pipeline`, `lead-conversion`, `accounts`, `task-performance`, `operational-summary`), 365 gün tarih filtresi doğrulaması, şeffaf metrik tanımları, kullanılamayan metrik açıklamaları ve denetimli CSV dışa aktarımı.
+- **Alembic Migrasyonu:** `0002_stage3_business` (`upgrade head` ve `downgrade base` round-trip doğrulandı).
+- **Capability Catalog & Frontend:** 7 Aşama 3 iş yeteneği `LIVE` olarak güncellendi; Dashboard, CRM & Pipeline, Operations, Data Import/Export ve Reports ekranları React + TypeScript SPA'ya entegre edildi.
+- **Prompt Library:** Doğrulanmış Aşama 3 yetenekleri için `docs/prompt-library/` altında 6 yeniden kullanılabilir görev spesifikasyonu eklendi.
+
+## [0.2.0-stage2] - 2026-12-08
+
+### Added (Aşama 2 — Platform Foundation)
+- İzole Python 3.12 (`uv`) + FastAPI Modüler Monolit çekirdeği, Alembic `0001_stage2_foundation`, Modül 14 (Argon2id + JWT + Refresh Rotation/Replay + RBAC + In-Memory Dev Rate Limiter), Tenant İzolasyonu, Modül 4 (Workspace Management), Modül 15 (Saf AES-256-GCM Secrets Vault), Modül 18 (Eşzamanlılık/rollback korumalı SHA-256 hash-zincirli Audit Trail), Modül 23 (CI & Dağıtım belgeleri) ve React+TypeScript+Vite SPA temeli (`c0a6dc5`).
+
 ## [0.1.0-stage1] - 2026-12-08
 
 ### Added (Aşama 1 — Architecture, Discovery & Foundation)

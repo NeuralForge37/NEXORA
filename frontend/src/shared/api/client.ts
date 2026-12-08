@@ -73,7 +73,7 @@ export async function apiRequest<T>(
 ): Promise<ApiEnvelope<T>> {
   const { skipAuth = false, retryOn401 = true, headers, ...rest } = options;
   const resolvedHeaders = new Headers(headers);
-  if (!resolvedHeaders.has("Content-Type") && rest.body) {
+  if (!resolvedHeaders.has("Content-Type") && rest.body && !(rest.body instanceof FormData)) {
     resolvedHeaders.set("Content-Type", "application/json");
   }
 
@@ -113,4 +113,33 @@ export async function apiRequest<T>(
   }
 
   return parsed as ApiEnvelope<T>;
+}
+
+export async function apiDownloadCsv(path: string, fallbackFilename: string): Promise<void> {
+  const headers = new Headers();
+  if (tokenStore) {
+    const access = tokenStore.getAccessToken();
+    if (access) headers.set("Authorization", `Bearer ${access}`);
+    const orgId = tokenStore.getOrganizationId();
+    if (orgId) headers.set("X-Organization-ID", orgId);
+  }
+  const resp = await fetch(`${API_BASE}${path}`, { headers });
+  if (!resp.ok) {
+    let parsed: unknown = null;
+    try {
+      parsed = await resp.json();
+    } catch {
+      parsed = null;
+    }
+    throw parseProblemDetails(parsed, resp.status);
+  }
+  const blob = await resp.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fallbackFilename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }

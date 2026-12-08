@@ -47,10 +47,10 @@ erDiagram
 
 | Modül # | Modül Adı | Ana Tablolar | Kritik İndeksler ve Güvenlik Notları |
 |---|---|---|---|
-| 1 | Executive Dashboard | *(Okuma görünümü / `analytics_snapshots`)* | Tenant bazlı önbellekli özet sorguları |
-| 2 | CRM Management | `contacts`, `companies`, `deals`, `crm_activities` | `(tenant_id, email)`, `(tenant_id, stage)` |
-| 3 | Business Operations | `ops_processes`, `ops_tasks`, `task_transitions` | `(tenant_id, workspace_id, status)` |
-| 4 | Workspace Management | `tenants`, `workspaces`, `workspace_members` | `(tenant_id, slug)` UNIQUE |
+| 1 | Executive Dashboard | *(Okuma görünümü / canlı SQL agregasyonu)* | Tenant + workspace + tarih aralığı indeksli sorgular *(Aşama 3 uygulandı)* |
+| 2 | CRM Management | `crm_companies`, `crm_contacts`, `crm_leads`, `crm_opportunities`, `crm_activities` | `(organization_id, status/email/stage)`, `Numeric(14,2)` Decimal *(Aşama 3 uygulandı — `0002`)* |
+| 3 | Business Operations | `ops_workflows`, `ops_projects`, `ops_tasks`, `ops_task_comments`, `ops_task_activities`, `ops_notification_events` | `(organization_id, status/assignee/due_at)` *(Aşama 3 uygulandı — `0002`)* |
+| 4 | Workspace Management | `organizations`, `organization_memberships`, `workspaces`, `workspace_members`, `workspace_activities` | `(organization_id, slug)` UNIQUE *(Aşama 2 uygulandı — `0001`)* |
 | 5 | AI Agent Engine | `ai_agents`, `agent_runs`, `agent_steps`, `multi_agent_tasks` | `(tenant_id, status)`, maliyet/token takibi |
 | 6 | RAG Knowledge System | `documents`, `document_chunks`, `ingestion_jobs` | `pgvector` HNSW `(embedding vector_cosine_ops)`, SHA-256 dosya hash |
 | 7 | Prompt Engineering Studio | `prompt_templates`, `prompt_versions` | `(tenant_id, name, version)` UNIQUE; üretim onayı durumu |
@@ -65,7 +65,7 @@ erDiagram
 | 16 | Human Approval Center | `approval_requests`, `approval_decisions` | `(tenant_id, status, expires_at)`, çift onay önleme kilidi |
 | 17 | Reliability & Error Handling | `error_events`, `dead_letter_jobs`, `circuit_breaker_states` | `correlation_id`, retry durumu |
 | 18 | Audit Trail & Logging | `audit_logs` | `(tenant_id, created_at)`, `prev_hash`, `record_hash` |
-| 19 | Data Management | `data_import_jobs`, `data_export_jobs`, `retention_policies` | Dışa aktarım dosyaları PII maskeleme politikasına tabi |
+| 19 | Data Management | `data_import_jobs`, `data_export_jobs` | Path traversal, magic-byte & CSV formül koruması *(Aşama 3 uygulandı — `0002`)* |
 | 20 | Notification Center | `notifications`, `notification_preferences` | `(tenant_id, user_id, is_read)` |
 | 21 | Monitoring & Observability | `telemetry_metrics`, `health_checks` | Servis bazlı gecikme (p95), hata oranı, mod etiketi |
 | 22 | Security Testing Center | `security_scan_runs`, `security_findings` | Ajan/prompt injection ve RBAC test kayıtları |

@@ -4,26 +4,35 @@
 
 Non-technical business users should never have to learn internal plumbing (`n8n`, `MCP`, `pgvector`, `RAG`, `OAuth PKCE`, or webhook HMAC rules) before understanding what NEXORA can automate for their business.
 
-The **Capability Catalog** (`GET /api/v1/capabilities` + `CapabilitiesPage.tsx`) acts as the unified business-facing layer over NEXORA's 27 technical modules.
+The **Capability Catalog** (`GET /api/v1/capabilities` + `CapabilitiesPage.tsx`) provides a unified business-facing discovery layer over NEXORA's 27 technical modules.
 
 ---
 
 ## 2. Capability Contract
 
-Every capability entry exposes:
-- `key` & `title`: Business-outcome name (e.g., *AI Customer Support Assistant*, *Company Document Intelligence*).
-- `category`: Business domain (*Customer Experience*, *Knowledge & Research*, *Revenue Operations*, *Messaging*, *Operations*, *Analytics & Compliance*).
-- `business_problem`: Plain-language explanation of the business problem solved.
-- `prerequisites`: Live organization-scoped checks (e.g., active workspace present, required credential configured in Secrets Vault).
-- `required_permissions`: RBAC permissions needed to operate the capability.
-- `required_integrations`: Human-readable service names.
-- `supported_modes` & `active_mode`: Explicit `SIMULATION` / `SANDBOX` / `LIVE` badge so the user always knows whether real external actions are active.
-- `technical_details`: Collapsed by default behind an opt-in disclosure for engineers/administrators (lists underlying NEXORA modules, adapters, and protocols).
+Every capability exposes:
+- `key`, `title`, `category`: Plain-language business identity.
+- `business_problem` & `expected_outcome`: Clear value description.
+- `prerequisites`: Live tenant-scoped database checks (active workspace, recorded accounts/opportunities/tasks, vault credentials).
+- `required_permissions` & `configuration_requirements`: RBAC and setup needs.
+- `availability_state` & `supported_modes`: Honest `LIVE`, `SANDBOX`, or `SIMULATION` badge.
+- `limitations`: Transparent disclosure of scope boundaries.
+- `route_path`: Direct navigation button when `LIVE`.
+- `technical_details`: Collapsed by default behind an opt-in admin toggle.
 
 ---
 
-## 3. How Later Stages Plug Into the Catalog
+## 3. Current Availability Matrix (Stage 3)
 
-- **Stage 3 (CRM & Ops):** Transitions *CRM & Lead Follow-Up Automation* prerequisites to active CRM pipeline checks.
-- **Stage 4 (AI Core & RAG):** Activates *AI Customer Support* and *Company Document Intelligence* actions directly from capability cards.
-- **Stage 5–7 (MCP, Automations, WhatsApp, Voice):** Connects live workflow triggers, WhatsApp sandbox/live onboarding, and HITL approval policies without changing the user-facing navigation model.
+| Capability | State | Underlying Module(s) | Route |
+|---|---|---|---|
+| **CRM Management** | `LIVE` | Module 2, Module 18 | `/crm` |
+| **Sales Pipeline & Lead Conversion** | `LIVE` | Module 2 | `/crm` |
+| **Business Operations & Workflows** | `LIVE` | Module 3 | `/operations` |
+| **Task, Subtask & Workload Management** | `LIVE` | Module 3 | `/operations` |
+| **Safe CSV Data Import & Export** | `LIVE` | Module 19 | `/data` |
+| **Executive Dashboard** | `LIVE` | Module 1, Module 18 | `/dashboard` |
+| **Business Reporting & Analytics** | `LIVE` | Module 25 | `/reports` |
+| **AI Customer Support Assistant** | `SIMULATION` (Planned Stage 4/7) | Module 5, Module 16 | — |
+| **Company Document Intelligence** | `SIMULATION` (Planned Stage 4) | Module 6 | — |
+| **WhatsApp Business AI Channel** | `SIMULATION` (Planned Stage 7) | Module 11, Module 18 | — |

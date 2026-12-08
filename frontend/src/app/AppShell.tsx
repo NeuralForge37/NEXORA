@@ -1,7 +1,12 @@
 import {
+  BarChart3,
   Boxes,
+  Briefcase,
+  CheckSquare,
+  Database,
   FolderKanban,
   KeyRound,
+  LayoutDashboard,
   LogOut,
   ScrollText,
   Settings,
@@ -31,10 +36,45 @@ export function AppShell() {
         </div>
 
         <nav className="nav-list">
+          {hasPermission("dashboard:read") && (
+            <NavLink to="/dashboard" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <LayoutDashboard size={17} />
+              <span>Dashboard</span>
+            </NavLink>
+          )}
+
           <NavLink to="/capabilities" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
             <Boxes size={17} />
             <span>Capabilities</span>
           </NavLink>
+
+          {hasPermission("crm:read") && (
+            <NavLink to="/crm" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <Briefcase size={17} />
+              <span>CRM &amp; Pipeline</span>
+            </NavLink>
+          )}
+
+          {hasPermission("ops:read") && (
+            <NavLink to="/operations" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <CheckSquare size={17} />
+              <span>Operations</span>
+            </NavLink>
+          )}
+
+          {(hasPermission("data:import") || hasPermission("data:export")) && (
+            <NavLink to="/data" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <Database size={17} />
+              <span>Data Import/Export</span>
+            </NavLink>
+          )}
+
+          {hasPermission("reports:read") && (
+            <NavLink to="/reports" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <BarChart3 size={17} />
+              <span>Reports</span>
+            </NavLink>
+          )}
 
           <NavLink to="/workspaces" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
             <FolderKanban size={17} />
@@ -107,7 +147,7 @@ export function AppShell() {
           </div>
 
           <div className="topbar-controls">
-            <span className="badge badge-neutral">Mode: {executionMode}</span>
+            <span className="badge badge-neutral">Platform Mode: {executionMode}</span>
             <button type="button" className="btn" onClick={() => void logout()}>
               <LogOut size={15} />
               <span>Sign out</span>

@@ -55,10 +55,10 @@ Liste uç noktalarında `meta.pagination` (`page`, `page_size`, `total_items`, `
 
 | Modül # | Modül | Temel Endpointler | Minimum İzin |
 |---|---|---|---|
-| 1 | Executive Dashboard | `GET /dashboard/summary`, `GET /dashboard/kpis` | `dashboard:read` |
-| 2 | CRM Management | `CRUD /crm/contacts`, `CRUD /crm/deals`, `POST /crm/activities` | `crm:read` / `crm:write` |
-| 3 | Business Operations | `CRUD /ops/processes`, `CRUD /ops/tasks`, `POST /ops/tasks/{id}/transition` | `ops:read` / `ops:write` |
-| 4 | Workspace Management | `GET/POST /workspaces`, `POST /workspaces/{id}/members` | `workspace:manage` |
+| 1 | Executive Dashboard | `GET /dashboard/summary` *(Aşama 3 canlı)* | `dashboard:read` |
+| 2 | CRM Management | `CRUD /crm/companies`, `/crm/contacts`, `/crm/leads` + `/convert`, `/crm/opportunities` + `/stage`, `/crm/pipeline`, `/crm/activities` *(Aşama 3 canlı)* | `crm:read` / `crm:write` / `crm:archive` |
+| 3 | Business Operations | `GET/POST /ops/workflows`, `/ops/projects`, `CRUD /ops/tasks`, `POST /ops/tasks/{id}/transition`, `/assign`, `/comments`, `GET /notifications` *(Aşama 3 canlı)* | `ops:read` / `ops:write` / `ops:assign` / `ops:manage` |
+| 4 | Workspace Management | `GET/POST /workspaces`, `PATCH /workspaces/{id}`, `GET/POST/DELETE /workspaces/{id}/members`, `GET /activities` *(Aşama 2 canlı)* | `workspaces:read` / `workspaces:write` / `workspaces:manage` |
 | 5 | AI Agent Engine | `CRUD /agents`, `POST /agents/{id}/run`, `GET /agents/runs/{run_id}`, `POST /agents/multi-run` | `agents:run` |
 | 6 | RAG Knowledge System | `POST /rag/documents/upload`, `GET /rag/documents`, `POST /rag/query` | `rag:read` / `rag:write` |
 | 7 | Prompt Engineering Studio | `CRUD /prompts`, `POST /prompts/{id}/versions`, `POST /prompts/{id}/promote` | `prompts:manage` |
@@ -73,13 +73,13 @@ Liste uç noktalarında `meta.pagination` (`page`, `page_size`, `total_items`, `
 | 16 | Human Approval Center | `GET /approvals`, `POST /approvals/{id}/decide` | `approvals:decide` |
 | 17 | Reliability & Error Handling | `GET /reliability/errors`, `GET /reliability/dlq`, `POST /reliability/dlq/{id}/retry` | `ops:admin` |
 | 18 | Audit Trail & Logging | `GET /audit/logs`, `GET /audit/verify-chain` | `audit:read` |
-| 19 | Data Management | `POST /data/import`, `POST /data/export`, `GET /data/jobs/{id}` | `data:manage` |
+| 19 | Data Management | `POST /data/import/preview`, `POST /data/import/commit`, `GET /data/export/{entity_type}`, `GET /data/jobs` *(Aşama 3 canlı)* | `data:import` / `data:export` |
 | 20 | Notification Center | `GET /notifications`, `POST /notifications/{id}/read`, `PUT /notifications/preferences` | `notifications:read` |
 | 21 | Monitoring & Observability | `GET /health/live`, `GET /health/ready`, `GET /observability/metrics` | Açık (health) / `obs:read` |
 | 22 | Security Testing Center | `POST /security/scans/run`, `GET /security/findings` | `security:test` |
 | 23 | Deployment & Environment | `GET /system/environment`, `PUT /system/feature-flags` | `system:admin` |
 | 24 | Documentation & Onboarding | `GET /docs-hub/articles`, `GET/PATCH /onboarding/checklist` | `docs:read` |
-| 25 | Business Reporting & Analytics | `GET /analytics/overview`, `POST /analytics/reports/export` | `analytics:read` |
+| 25 | Business Reporting & Analytics | `GET /reports/{report_key}`, `GET /reports/{report_key}/export` (`sales-pipeline`, `lead-conversion`, `accounts`, `task-performance`, `operational-summary`) *(Aşama 3 canlı)* | `reports:read` / `reports:export` |
 | 26 | AI Adoption & Training | `GET /training/modules`, `POST /training/progress` | `training:read` |
 | 27 | Integration Marketplace | `GET /marketplace/connectors`, `POST /marketplace/connectors/{id}/configure`, `POST /marketplace/connectors/{id}/test` | `integrations:manage` |
 

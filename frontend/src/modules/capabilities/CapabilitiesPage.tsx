@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { apiRequest, ApiError } from "../../shared/api/client";
 import {
   EmptyState,
@@ -42,7 +43,7 @@ export function CapabilitiesPage() {
         <div>
           <h1>Business Capability Catalog</h1>
           <p className="page-subtitle">
-            Discover ready-to-use automation outcomes for your organization without managing low-level plumbing.
+            Operational business tools are marked LIVE; upcoming AI and external channel integrations remain transparently marked SIMULATION.
           </p>
         </div>
       </div>
@@ -60,22 +61,27 @@ export function CapabilitiesPage() {
         <div className="grid-cards">
           {items.map((cap) => {
             const techOpen = Boolean(showTechFor[cap.key]);
+            const displayMode = cap.availability_state ?? cap.active_mode;
             return (
               <section key={cap.key} className="card" aria-label={cap.title}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                   <span className="badge badge-neutral">{cap.category}</span>
-                  <ModeBadge mode={cap.active_mode} />
+                  <ModeBadge mode={displayMode} />
                 </div>
 
                 <h2 style={{ fontSize: 17, margin: "12px 0 6px" }}>{cap.title}</h2>
                 <p style={{ color: "var(--text-secondary)", marginTop: 0 }}>{cap.business_problem}</p>
+                {cap.expected_outcome && (
+                  <p style={{ fontSize: 13, marginTop: 0 }}>
+                    <strong>Outcome:</strong> {cap.expected_outcome}
+                  </p>
+                )}
 
                 <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 10 }}>
-                  <strong>Availability:</strong> {cap.stage_target} ·{" "}
-                  <strong>Status:</strong> {cap.status.replaceAll("_", " ")}
+                  <strong>Availability:</strong> {cap.stage_target}
                 </div>
 
-                <div style={{ marginBottom: 12 }}>
+                <div style={{ marginBottom: 10 }}>
                   <strong style={{ fontSize: 13 }}>Prerequisites</strong>
                   <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
                     {cap.prerequisites.map((pre) => (
@@ -87,18 +93,22 @@ export function CapabilitiesPage() {
                   </ul>
                 </div>
 
-                <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 12 }}>
-                  <div>
-                    <strong>Connections:</strong> {cap.required_integrations.join(", ")}
+                {cap.limitations && cap.limitations.length > 0 && (
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 12 }}>
+                    <strong>Limitations:</strong> {cap.limitations.join(" ")}
                   </div>
-                  <div>
-                    <strong>Supported Modes:</strong> {cap.supported_modes.join(" / ")}
-                  </div>
-                </div>
+                )}
 
-                <button type="button" className="btn" onClick={() => toggleTech(cap.key)}>
-                  {techOpen ? "Hide technical details" : "Show technical details"}
-                </button>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {cap.route_path && displayMode === "LIVE" && (
+                    <Link to={cap.route_path} className="btn btn-primary">
+                      Open Capability
+                    </Link>
+                  )}
+                  <button type="button" className="btn" onClick={() => toggleTech(cap.key)}>
+                    {techOpen ? "Hide technical details" : "Technical details"}
+                  </button>
+                </div>
 
                 {techOpen && (
                   <div
@@ -113,6 +123,11 @@ export function CapabilitiesPage() {
                     <div>
                       <strong>Required Permissions:</strong> {cap.required_permissions.join(", ")}
                     </div>
+                    {cap.configuration_requirements && (
+                      <div style={{ marginTop: 4 }}>
+                        <strong>Configuration:</strong> {cap.configuration_requirements.join(", ")}
+                      </div>
+                    )}
                     {Object.entries(cap.technical_details).map(([group, vals]) => (
                       <div key={group} style={{ marginTop: 4 }}>
                         <strong style={{ textTransform: "capitalize" }}>{group}:</strong>{" "}

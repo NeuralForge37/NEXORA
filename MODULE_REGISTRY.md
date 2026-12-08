@@ -382,37 +382,37 @@ flowchart LR
 
 ## 30 CV & İş Başvurusu Beceri Kanıtı Matrisi
 
-> **Dürüstlük Notu:** Aşama 1 sonunda tüm beceriler tasarım aşamasındadır (`Planlandı`). Hiçbir beceri kodlanıp test edilmeden `Tamamlandı` sayılmaz.
+> **Dürüstlük Notu:** Aşama 2 ve Aşama 3 kapsamında gerçek olarak uygulanıp test edilen beceriler `Doğrulandı (SQLite)` veya `Kısmen Doğrulandı` olarak işaretlenmiştir; henüz kodlanmayan beceriler `Planlandı` olarak kalır.
 
 | # | Beceri | İlgili Modül(ler) | Üretilecek Uygulama Kanıtı | Doğrulama Testi | Hedef Aşama | Durum |
 |---|---|---|---|---|---|---|
 | 1 | n8n | 10, 27 | `n8n` webhook & REST adaptörü + örnek workflow JSON | E2E Workflow 2 + Sandbox/Sim testi | 6 | Planlandı |
 | 2 | Make | 10, 27 | `MakeAdapter` + 1.000 kredi kota takibi | Integration + Contract testi | 6 | Planlandı |
 | 3 | Zapier | 10, 27 | `ZapierAdapter` (2 adımlı webhook sözleşmesi) | Integration + Contract testi | 6 | Planlandı |
-| 4 | REST API | Tümü (1–27) | FastAPI `/api/v1` + OpenAPI 3.1 + RFC 7807 | API Contract test suite | 2–10 | Planlandı |
+| 4 | REST API | Tümü (1–27) | FastAPI `/api/v1` + OpenAPI 3.1 + RFC 7807 | 24 backend pytest (Aşama 2–3) | 2–10 | Kısmen Doğrulandı (Aşama 2–3) |
 | 5 | Webhooks | 11, 13 | HMAC-SHA256 gelen/giden webhook merkezi + SSRF koruması | Webhook imza & replay testleri | 6–7 | Planlandı |
-| 6 | JSON Validation & Transformation | 5, 7, 10, 19 | Pydantic v2 şemaları + LLM JSON çıktı dönüştürücü | Unit + Eval şema uyumu testi | 2–4 | Planlandı |
+| 6 | JSON Validation & Transformation | 5, 7, 10, 19 | Pydantic v2 şemaları + CSV sütun eşleme ve doğrulama | `test_health_and_validation`, `test_data_management` | 2–4 | Kısmen Doğrulandı (Aşama 2–3) |
 | 7 | Postman | 13, 24 | `postman/` koleksiyonu + ortam şablonu | Postman/Contract doğrulaması | 10 | Planlandı |
 | 8 | WhatsApp Business API | 11 | `WhatsAppCloudAdapter` + Meta `X-Hub-Signature-256` | E2E Workflow 1 (`SIMULATION`/Meta Sandbox) | 7 | Planlandı |
-| 9 | CRM Integration | 2, 10, 11 | CRM servisleri ve ajan/webhook bağlantıları | CRM CRUD + Workflow 1 & 2 E2E | 3, 6, 7 | Planlandı |
+| 9 | CRM Integration | 2, 10, 11 | CRM servisleri (`crm_*`), lead dönüşümü ve pipeline | `test_crm.py`, `test_stage3_e2e_integration.py` | 3, 6, 7 | Doğrulandı — Çekirdek CRM (Aşama 3 SQLite) |
 | 10 | Google Workspace API | 10, 27 | Gmail taslak + Google Sheets adaptörü (OAuth PKCE/Vault) | Integration + Workflow 2 E2E | 6 | Planlandı |
 | 11 | MCP | 9 | Resmi `modelcontextprotocol/python-sdk` sunucu & Gateway | Workflow 4 E2E + izin/HITL testi | 5 | Planlandı |
-| 12 | SQL | Tümü (1–27) | PostgreSQL 16 + pgvector + SQLAlchemy + Alembic | Migration + Repository integration testleri | 2–9 | Planlandı |
-| 13 | JavaScript | Frontend (1–27) | React + TypeScript + Vite SPA + Web Speech UI | `vitest` + `tsc` + `npm.cmd run build` + Playwright | 2–10 | Planlandı |
+| 12 | SQL | Tümü (1–27) | SQLAlchemy 2.x + Alembic (`0001`, `0002`) + SQL agregatları | `test_migrations.py`, `test_dashboard_and_reports.py` | 2–9 | Kısmen Doğrulandı (SQLite; Postgres CI'da) |
+| 13 | JavaScript | Frontend (1–27) | React + TypeScript + Vite SPA (10 ekran) | `tsc`, `eslint`, `vitest` (5/5), `vite build` | 2–10 | Kısmen Doğrulandı (Aşama 2–3) |
 | 14 | RAG | 6 | Chunking, embedding, pgvector/SQLite arama, kaynak atıfı | Workflow 3 E2E + Faithfulness eval | 4 | Planlandı |
 | 15 | AI Agents & Orchestration | 5 | Tekli & Multi-Agent Supervisor/Specialist motoru | Workflow 5 E2E + adım izleme testi | 4 | Planlandı |
 | 16 | Prompt Engineering | 7 | Sürümlü prompt kayıt defteri + delimiter şablonları | Prompt rendering + eval terfi kapısı | 4 | Planlandı |
 | 17 | AI Evaluation | 8 | Golden dataset değerlendirici & regresyon skoru | Eval suite (`pytest -m evaluation`) | 4 | Planlandı |
 | 18 | AI Guardrails | 5, 7, 22 | Prompt injection tarayıcı, şema & PII filtresi | Adversarial injection test seti | 4, 8 | Planlandı |
 | 19 | Human-in-the-Loop | 16, 9, 10, 11 | Onay kuyruğu, öz-onay yasağı, TTL, devam ettirme | HITL yarış/onay/red E2E testleri | 2, 5, 8 | Planlandı |
-| 20 | Error Handling | 17 | Üstel geri çekilme, Circuit Breaker, DLQ, RFC 7807 | Fault injection & DLQ kurtarma testi | 9 | Planlandı |
-| 21 | Logging & Audit Trail | 18 | JSON logger + secret redaction + hash-zincirli audit | Zincir doğrulama & redaction testleri | 2, 9 | Planlandı |
-| 22 | Authentication & OAuth | 14, 15 | Argon2id, JWT rotation, RBAC, OAuth PKCE + Vault | Auth/RBAC/Tenant güvenlik testleri | 2, 6 | Planlandı |
+| 20 | Error Handling | 17 | RFC 7807 hata yönetimi + transactional import rollback | `test_health_and_validation`, `test_data_management` | 9 | Kısmen Doğrulandı (Aşama 2–3) |
+| 21 | Logging & Audit Trail | 18 | JSON logger + secret redaction + hash-zincirli audit | `test_audit.py`, `test_stage3_e2e_integration.py` | 2, 9 | Doğrulandı — Çekirdek (Aşama 2–3 SQLite) |
+| 22 | Authentication & OAuth | 14, 15 | Argon2id, JWT rotation/replay, RBAC, AES-256-GCM Vault | `test_auth_and_rbac.py`, `test_vault.py` | 2, 6 | Doğrulandı — Auth/RBAC/Vault (Aşama 2–3) |
 | 23 | Docker | 23 | Çok profilli `Dockerfile` & `docker-compose.yml` | Container build + sağlık testi (CI/opt-in) | 2, 12 | Planlandı |
-| 24 | Cloud Deployment | 23 | GitHub Actions CI/CD, prod config & deploy rehberi | CI pipeline + clean start provası | 2, 12 | Planlandı |
-| 25 | Monitoring & Observability | 21 | Health uçları, gecikme/hata/maliyet telemetrisi | Health & metrics endpoint testleri | 9 | Planlandı |
+| 24 | Cloud Deployment | 23 | GitHub Actions CI (`ci.yml`) & dağıtım rehberleri | `ci.yml` YAML doğrulaması | 2, 12 | Kısmen Doğrulandı (CI YAML) |
+| 25 | Monitoring & Observability | 21 | `/health/live`, `/health/ready`, `X-Request-ID` | `test_health_and_validation.py` | 9 | Kısmen Doğrulandı (Aşama 2) |
 | 26 | Voice AI | 12 | Ses oturumu backend'i + Web Speech/Simülasyon konsolu | Voice session API + UI testi | 7 | Planlandı |
-| 27 | CRM/ERP Integration | 2, 3, 19 | CRM + Business Ops + CSV/JSON veri senkronizasyonu | Import/Export + CRM→Ops akış testi | 3 | Planlandı |
-| 28 | Business Process Mapping | 3, 10 | Süreç şablonları, görev durum makinesi, Workflow 1–5 | Durum makinesi & E2E akış testleri | 3, 6 | Planlandı |
-| 29 | Technical Documentation | 24 + Kök Belgeler | 12 kök belge, mimari diyagramlar, entegrasyon rehberleri | Link/bütünlük denetimi + Modül 24 | 1, 11 | Başlatıldı (Aşama 1) |
+| 27 | CRM/ERP Integration | 2, 3, 19 | CRM + Business Ops + güvenli CSV içe/dışa aktarım | `test_crm`, `test_operations`, `test_data_management` | 3 | Doğrulandı (Aşama 3 SQLite) |
+| 28 | Business Process Mapping | 3, 10 | Kontrollü görev iş akışı + satış pipeline durum makinesi | `test_crm`, `test_operations` | 3, 6 | Doğrulandı — Aşama 3 Akışları (SQLite) |
+| 29 | Technical Documentation | 24 + Kök Belgeler | 12 kök belge, dağıtım rehberleri, `docs/prompt-library/` | Doğrulandı (Aşama 1–3) | 1, 11 | Kısmen Doğrulandı (Aşama 1–3) |
 | 30 | AI Adoption & Training | 26 | Uygulama içi eğitim modülleri & benimseme ölçümü | Training progress & metrik testleri | 11 | Planlandı |
