@@ -41,9 +41,12 @@ NEXORA'daki her harici entegrasyon ortak sözleşmeye uyar:
 
 ---
 
-## Aşama 6 Uygulanan Adaptör ve Entegrasyon Sınırları
+## Aşama 6–11 Uygulanan Adaptör, SDK ve Entegrasyon Sınırları
 
-- **n8n:** Harici motor olarak konumlanır; Sustainable Use License (SUL) gereği editör gömülmez. `SIMULATION` ve `LOCAL`/`SANDBOX`/`LIVE` adaptör arayüzü uygulanmıştır.
-- **Make:** Resmi `Authorization: Token` / Custom Webhook tetiklemesi desteklenir; senaryo listeleme/asenkron durum sorgulama `PENDING` olarak işaretlidir.
-- **Zapier:** Yalnızca yetkili Catch Hook webhook tetiklemesi desteklenir; genel Zap listeleme/durum API'si olmadığı açıkça belgelenir.
-- **Satıcıya Özel Entegrasyonlar:** Salesforce, HubSpot, Microsoft 365, Google Workspace, Slack ve WhatsApp Cloud API genel REST bağlayıcısı üzerinden "tamamlandı" olarak gösterilmez; Aşama 7+ için `PLANNED` durumundadır.
+- **Yeniden Kullanılabilir Entegrasyon SDK'sı (`backend/app/modules/integrations/sdk.py`):** Standart yapılandırma (`IntegrationAdapterConfig`), düz metin sır reddi, SSRF-güvenli HTTP, `IdempotencyService`, sabit zamanlı `HMAC-SHA256` webhook doğrulaması, Modül 17 hata sınıflandırma/retry/backoff, PII/sır redaksiyonlu loglama ve deterministik test fikstürü (`SimulationIntegrationFixtureAdapter`) tek cephede birleştirilmiştir.
+- **n8n:** Harici motor olarak konumlanır; Sustainable Use License (SUL) gereği editör gömülmez. `SIMULATION` yerelde doğrulanmış; `LOCAL`/`SANDBOX`/`LIVE` varsayılan kapalıdır (`EXTERNAL_AUTOMATION_PROVIDERS_ENABLED=false`).
+- **Make:** Resmi `Authorization: Token` / Custom Webhook tetiklemesi desteklenir (`SIMULATION` doğrulanmış); senaryo listeleme/asenkron durum sorgulama `PENDING`/`NOT_TESTED` durumundadır.
+- **Zapier:** Yalnızca yetkili Catch Hook webhook tetiklemesi desteklenir (`SIMULATION` doğrulanmış); genel Zap listeleme/durum API'si olmadığı açıkça belgelenir.
+- **WhatsApp Business Cloud API & Voice AI:** Aşama 7'de `SIMULATION` modunda tam sözleşme, HMAC/rızalı/PII-redaksiyonlu ve insan onaylı akışlarla uygulanmıştır; canlı Meta Graph API ve gerçek PSTN/SIP telefon sağlayıcıları `NOT_TESTED` / varsayılan kapalıdır (`WHATSAPP_EXTERNAL_ENABLED=false`, `VOICE_EXTERNAL_TELEPHONY_ENABLED=false`).
+- **Satıcıya Özel Diğer Entegrasyonlar:** Salesforce, HubSpot, Microsoft 365, Google Workspace ve Slack için genel REST bağlayıcısı üzerinden "tamamlandı" iddiası yapılmaz; `PLANNED` / `NOT_TESTED` olarak işaretlidir.
+- **Pratik Entegrasyon Kılavuzları:** Tüm 8 desteklenen entegrasyonun ayrıntılı rehberi [docs/integrations/INTEGRATION_GUIDES.md](docs/integrations/INTEGRATION_GUIDES.md) belgesindedir.

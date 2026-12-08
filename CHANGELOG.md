@@ -4,6 +4,13 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) ve [Semantic V
 
 ---
 
+## [0.11.0-stage11] - 2026-12-08
+
+### Added & Updated (Aşama 11 — Documentation & Reusable Integration Library)
+- **Reusable Integration Library (`backend/app/modules/integrations/sdk.py`):** Mevcut SSRF-güvenli HTTP, `IdempotencyService`, sabit zamanlı `HMAC-SHA256` + replay penceresi webhook doğrulaması, Modül 17 `RetryPolicy`/hata sınıflandırma/backoff, PII/sır redaksiyonlu loglama, düz metin sır reddi (`IntegrationAdapterConfig`), yetenek/mod beyanı (`IntegrationCapabilityDeclaration`) ve deterministik `SimulationIntegrationFixtureAdapter` fikstürünü tek temiz SDK cephesinde birleştirdi; `backend/tests/test_integration_sdk.py` eklendi.
+- **Pratik Entegrasyon Kılavuzları (`docs/integrations/INTEGRATION_GUIDES.md`, `docs/integrations/README.md`):** REST API, Signed Webhooks, MCP Gateway, n8n, Make, Zapier, WhatsApp Business ve Voice AI için çalışan yetenekler, yapılandırma, RBAC izinleri, Vault sırları, `SIMULATION`/`SANDBOX`/`LIVE` durumu ve test edilmemiş dış sınırlar açıkça belgelendi.
+- **Geliştirici Deneyimi & Belge Denetimi (`docs/user-guide/DEVELOPER_GUIDE.md`, `.env.example`, `INTEGRATION_STANDARDS.md`, `docs/user-guide/README.md`, `docs/testing/README.md`, `README.md`):** `.env.example` gerçek `backend/app/core/config.py` alanlarıyla (AES-256-GCM + Aşama 4–9 bayrakları) hizalandı; eski Aşama 1/6 notları düzeltildi ve gerçek komutlara dayalı kurulum/test/sorun giderme rehberi eklendi.
+
 ## [0.10.0-stage10] - 2026-12-08
 
 ### Added (Aşama 10 — Comprehensive E2E Verification, Security Regression, RL-3 & Hardened CLI)

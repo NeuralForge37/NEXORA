@@ -40,8 +40,8 @@ Ayrıntılar için [SYSTEM_DISCOVERY_REPORT.md](file:///C:/Users/Duygunur%20%C3%
 | 7 | Communication Integrations (+ AI Reliability Lab Blueprint) | Tamamlandı (`4e71043`) |
 | 8 | Security Testing Center, Unified Approvals & AI Reliability Lab (RL-1) | Tamamlandı (`041bef9`) |
 | 9 | Reliability & Observability + AI Reliability Lab (RL-2) | Tamamlandı (`7861a2e`) |
-| 10 | Comprehensive E2E Verification, Security Regression & RL-3 | Tamamlandı (Mevcut Aşama) |
-| 11 | Documentation & Reusable Integration Library | Planlandı |
+| 10 | Comprehensive E2E Verification, Security Regression & RL-3 | Tamamlandı (`1aa69f7`) |
+| 11 | Documentation & Reusable Integration Library | Tamamlandı (Mevcut Aşama) |
 | 12 | Final Acceptance & Release | Planlandı |
 
 ---
@@ -60,3 +60,5 @@ Ayrıntılar için [SYSTEM_DISCOVERY_REPORT.md](file:///C:/Users/Duygunur%20%C3%
 10. [PROMPT_ENGINEERING_STANDARDS.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/PROMPT_ENGINEERING_STANDARDS.md) — Prompt kayıt defteri, injection savunması ve değerlendirme
 11. [DEVELOPMENT_ROADMAP.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/DEVELOPMENT_ROADMAP.md) — 12 aşamalı ayrıntılı uygulama yol haritası
 12. [CHANGELOG.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/CHANGELOG.md) — Sürüm ve aşama değişiklik geçmişi
+13. [DEVELOPER_GUIDE.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/docs/user-guide/DEVELOPER_GUIDE.md) — Kurulum, yerel çalıştırma, test/CLI ve geliştirici rehberi
+14. [INTEGRATION_GUIDES.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/docs/integrations/INTEGRATION_GUIDES.md) — 8 desteklenen entegrasyon kılavuzu ve Yeniden Kullanılabilir SDK (`app.modules.integrations.sdk`)
