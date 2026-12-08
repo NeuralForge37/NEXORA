@@ -11,6 +11,7 @@ import { CRMPage } from "./modules/crm/CRMPage";
 import { DashboardPage } from "./modules/dashboard/DashboardPage";
 import { DataManagementPage } from "./modules/data_management/DataManagementPage";
 import { EvaluationsPage } from "./modules/evaluations/EvaluationsPage";
+import { MCPGatewayPage } from "./modules/mcp_gateway/MCPGatewayPage";
 import { OperationsPage } from "./modules/operations/OperationsPage";
 import { PromptStudioPage } from "./modules/prompts/PromptStudioPage";
 import { KnowledgePage } from "./modules/rag/KnowledgePage";
@@ -46,6 +47,7 @@ export function App() {
             <Route path="knowledge" element={<KnowledgePage />} />
             <Route path="prompts" element={<PromptStudioPage />} />
             <Route path="evaluations" element={<EvaluationsPage />} />
+            <Route path="mcp" element={<MCPGatewayPage />} />
             <Route path="workspaces" element={<WorkspacesPage />} />
             <Route path="vault" element={<VaultPage />} />
             <Route path="audit" element={<AuditPage />} />

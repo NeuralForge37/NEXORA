@@ -48,3 +48,13 @@ Bir aşamanın tamamlanması için:
 - **Statik & Güvenlik Analizi:** `ruff check app tests` (0 hata), `mypy app` (86 dosya, 0 hata), `bandit -r app -q` (0 bulgu), gizli anahtar taraması (0 gerçek gizli kalıp).
 - **Frontend:** `tsc --noEmit` (0 hata), `eslint .` (0 hata), `vitest run` (8/8 test), `vite build` başarılı.
 - **Dürüstlük Sınırı:** PostgreSQL 16 + `pgvector` ve gerçek harici Gemini API çağrıları yerel makinede çalıştırılmamıştır; yalnızca SQLite + çevrimdışı simülasyon doğrulanmıştır.
+
+
+---
+
+## Aşama 5 Doğrulanmış Test Kapsamı
+
+- **Backend (`pytest` — 43/43 Geçti, SQLite):** `test_mcp_security_and_policy.py`, `test_mcp_outbound_server.py`, `test_stage5_e2e_acceptance.py` (18 adımlı E2E kabul testi), `test_migrations.py` (`0001`–`0004` tam round-trip) ve tüm Aşama 2–4 regresyon testleri.
+- **Statik & Güvenlik Analizi:** `ruff check app tests` (0 hata), `mypy app` (95 dosya, 0 hata), `bandit -r app -q` (0 bulgu), CI YAML ve gizli anahtar taraması temiz.
+- **Frontend:** `tsc --noEmit` (0 hata), `eslint .` (0 hata), `vitest run` (11/11 test / 4 dosya), `vite build` başarılı.
+- **Dürüstlük Sınırı:** Yerel `mcp==2.3.0` protokol testleri `LOCAL_IN_MEMORY_TEST` ile yapılmıştır; uzak canlı SaaS MCP sunucusu veya PostgreSQL 16 sunucusu üzerinde çalışma zamanı doğrulaması yapılmamıştır.

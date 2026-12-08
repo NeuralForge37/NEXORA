@@ -34,8 +34,8 @@ Ayrıntılar için [SYSTEM_DISCOVERY_REPORT.md](file:///C:/Users/Duygunur%20%C3%
 | 1 | Architecture, Discovery & Foundation | Tamamlandı (`081e600`) |
 | 2 | Platform Foundation | Tamamlandı (`c0a6dc5`) |
 | 3 | Business Management Modules | Tamamlandı (`1127bde`) |
-| 4 | AI Core & Agent Engine | Tamamlandı (Mevcut Aşama) |
-| 5 | MCP Gateway | Planlandı |
+| 4 | AI Core & Agent Engine | Tamamlandı (`ff79aa4`) |
+| 5 | MCP Gateway | Tamamlandı (Mevcut Aşama) |
 | 6 | Workflow Automation Integrations | Planlandı |
 | 7 | Communication Integrations | Planlandı |
 | 8 | Security & Human Approval | Planlandı |

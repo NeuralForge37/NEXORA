@@ -12,6 +12,7 @@ import {
   KeyRound,
   LayoutDashboard,
   LogOut,
+  Plug,
   ScrollText,
   Settings,
 } from "lucide-react";
@@ -105,6 +106,13 @@ export function AppShell() {
             <NavLink to="/evaluations" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
               <FlaskConical size={17} />
               <span>AI Evaluations</span>
+            </NavLink>
+          )}
+
+          {hasPermission("mcp:servers:read") && (
+            <NavLink to="/mcp" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <Plug size={17} />
+              <span>MCP Gateway</span>
             </NavLink>
           )}
 

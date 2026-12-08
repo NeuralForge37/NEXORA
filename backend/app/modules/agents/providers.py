@@ -87,7 +87,7 @@ class LLMProvider(Protocol):
 
 
 _TOOL_DIRECTIVE_RE = re.compile(
-    r"\[CALL_TOOL:([a-zA-Z0-9_.-]+)(?:\s+(\{.*\}))?\]"
+    r"\[CALL_TOOL:([a-zA-Z0-9_.:-]+)(?:\s+(\{.*\}))?\]"
 )
 
 

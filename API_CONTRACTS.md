@@ -100,3 +100,13 @@ Liste uç noktalarında `meta.pagination` (`page`, `page_size`, `total_items`, `
 - **Prompt Engineering Studio (`/api/v1/prompts`):** `GET/POST /prompts`, `GET /prompts/{id}`, `POST /prompts/{id}/versions`, `PATCH /prompts/{id}/versions/{v}`, `POST /prompts/{id}/versions/{v}/publish`, `POST /prompts/{id}/render`, `GET /prompts/{id}/compare`, `POST /prompts/{id}/test`.
 - **AI Evaluation & Testing (`/api/v1/evals`):** `GET/POST /evals/datasets`, `POST /evals/datasets/{id}/cases`, `GET/POST /evals/runs`, `GET /evals/runs/{id}`, `GET /evals/compare`.
 - **Hata & Dürüstlük Sözleşmesi:** Eksik `GEMINI_API_KEY` ile `gemini` çağrısı `HTTP 422` (`ProviderConfigurationError`) döner; asla sessizce `simulation` moduna düşmez.
+
+
+---
+
+## Aşama 5 MCP Gateway API Endpointleri (`/api/v1/mcp`)
+
+- **Sunucu Yaşam Döngüsü:** `GET/POST /mcp/servers`, `GET/PATCH /mcp/servers/{id}`, `POST /mcp/servers/{id}/submit-review`, `POST /mcp/servers/{id}/approve`, `POST /mcp/servers/{id}/reject`, `POST /mcp/servers/{id}/disable`, `POST /mcp/servers/{id}/discover`.
+- **Araç & Politika Yönetimi:** `GET /mcp/tools`, `PATCH /mcp/tools/{tool_id}/policy`, `POST /mcp/tools/{tool_id}/execute`.
+- **Bağlı Onaylar & Geçmiş:** `GET /mcp/approvals`, `POST /mcp/approvals/{approval_id}/decide`, `GET /mcp/executions`.
+- **Dışa Açık MCP Sunucusu (`LOCAL_ONLY`):** `GET /mcp/exposures`, `PUT /mcp/exposures/{capability_key}`.

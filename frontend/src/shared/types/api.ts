@@ -1,4 +1,4 @@
-export type ExecutionMode = "SIMULATION" | "SANDBOX" | "LIVE";
+export type ExecutionMode = "SIMULATION" | "LOCAL" | "SANDBOX" | "LIVE";
 
 export interface ProblemDetails {
   type: string;
@@ -675,4 +675,119 @@ export interface EvalCompareResult {
     candidate_passed: boolean;
     status: "REGRESSED" | "IMPROVED" | "UNCHANGED";
   }>;
+}
+
+// ---- Stage 5: MCP Gateway, Tool Governance & Exposure ----
+
+export type MCPTransportType = "STREAMABLE_HTTP" | "STDIO" | "LOCAL_IN_MEMORY_TEST";
+export type ToolRiskClass =
+  | "READ_ONLY"
+  | "LOW_RISK_WRITE"
+  | "SENSITIVE_WRITE"
+  | "DESTRUCTIVE"
+  | "EXTERNAL_COMMUNICATION"
+  | "FINANCIAL_OR_HIGH_IMPACT";
+
+export interface MCPServerRegistration {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  name: string;
+  slug: string;
+  description: string;
+  transport_type: MCPTransportType;
+  environment_mode: ExecutionMode;
+  connection_config: Record<string, unknown>;
+  vault_secret_id: string | null;
+  status: string;
+  approval_status: string;
+  trust_classification: string;
+  health_status: string;
+  timeout_seconds: number;
+  discovered_resources: Array<Record<string, unknown>>;
+  discovered_prompts: Array<Record<string, unknown>>;
+  last_connected_at: string | null;
+  last_error_summary: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MCPDiscoveredTool {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  server_id: string;
+  namespaced_name: string;
+  raw_tool_name: string;
+  description: string;
+  description_has_injection_signal: boolean;
+  input_schema: Record<string, unknown>;
+  output_metadata: Record<string, unknown>;
+  schema_fingerprint: string;
+  approved_schema_fingerprint: string | null;
+  revalidation_required: boolean;
+  risk_class: ToolRiskClass;
+  required_permission: string;
+  requires_approval: boolean;
+  is_enabled: boolean;
+  last_discovered_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MCPApprovalRequest {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  server_id: string;
+  tool_id: string;
+  requested_by: string;
+  action_summary: string;
+  arguments_sha256: string;
+  schema_fingerprint: string;
+  arguments_preview: Record<string, unknown>;
+  status: string;
+  decided_by: string | null;
+  decision_reason: string | null;
+  decided_at: string | null;
+  expires_at: string;
+  consumed_at: string | null;
+  created_at: string;
+}
+
+export interface MCPExecutionRecord {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  server_id: string;
+  tool_id: string | null;
+  namespaced_tool_name: string;
+  caller_user_id: string | null;
+  agent_id: string | null;
+  approval_request_id: string | null;
+  request_id: string;
+  environment_mode: string;
+  policy_decision: "ALLOW" | "DENY" | "REQUIRE_APPROVAL";
+  status: string;
+  duration_ms: number;
+  arguments_summary: Record<string, unknown>;
+  result_summary: Record<string, unknown>;
+  error_message: string | null;
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface MCPExposurePolicy {
+  capability_key: string;
+  exposed_tool_name: string;
+  description: string;
+  risk_class: string;
+  required_permission: string;
+  is_enabled: boolean;
+  exposure_mode: string;
+  workspace_id: string | null;
+  availability_note: string;
 }

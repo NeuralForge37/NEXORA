@@ -4,6 +4,17 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) ve [Semantic V
 
 ---
 
+## [0.5.0-stage5] - 2026-12-08
+
+### Added (Aşama 5 — MCP Gateway, Server/Client Integration & Tool Governance)
+- **Modül 9 — MCP Gateway (İstemci & Güven Yaşam Döngüsü):** Resmi Python MCP SDK (`mcp==2.3.0`) üzerinde `STREAMABLE_HTTP` (HTTPS + `MCP_REMOTE_ALLOWED_HOSTS` + DNS-rebinding/SSRF koruması + `verify_tls=True` + kör redirect engeli), varsayılan kapalı `STDIO` (yalnızca mutlak izinli çalıştırılabilir dosya, shell/enjeksiyon engeli) ve yerel protokol testi için `LOCAL_IN_MEMORY_TEST` desteği; `DRAFT`→`PENDING_REVIEW`→`APPROVED`→`CONNECTED`/`DISABLED` yaşam döngüsü ve Secrets Vault referansı.
+- **Araç Keşfi & Şema Kayması Koruması:** `<sunucu_slug>::<arac_adi>` ad uzayıyla çakışma engelleme, güvenilmez şema/açıklama doğrulama ve prompt-injection işaretlemesi, yeni araçların varsayılan `DISABLED` gelmesi, SHA-256 `schema_fingerprint` değişiminde otomatik kapatma ve yeniden doğrulama zorunluluğu.
+- **6-Kademeli Risk Politikası & Tek Kullanımlık Bağlı Onaylar:** `READ_ONLY`, `LOW_RISK_WRITE`, `SENSITIVE_WRITE`, `DESTRUCTIVE`, `EXTERNAL_COMMUNICATION`, `FINANCIAL_OR_HIGH_IMPACT` sınıfları; `ALLOW`/`DENY`/`REQUIRE_APPROVAL` merkezi politika motoru; argüman hash (`arguments_sha256`), şema parmak izi, TTL ve tek kullanımlık tüketimle argüman değiştirme, replay, süre aşımı ve yetki geri alımı koruması.
+- **NEXORA Dışa Açık MCP Sunucusu (`LOCAL_ONLY`):** Yalnızca 5 izinli salt-okunur iş yeteneği (`crm_search_companies`, `ops_list_tasks`, `dashboard_summary`, `rag_search_knowledge`, `business_report_sales_pipeline`), ayrı exposure izin listesi, çağıran RBAC + tenant izolasyonu ve Audit Trail kaydı.
+- **Agent Engine Entegrasyonu:** `AgentToolExecutor` onaylı, etkin, organizasyon/çalışma alanı kapsamlı ve açıkça izin verilen `mcp::<slug>::<tool>` araçlarını merkezi politika ve onay kapıları üzerinden çalıştırır.
+- **Alembic Migrasyonu `0004_stage5_mcp_gateway`:** 5 yeni tablo (`mcp_servers`, `mcp_discovered_tools`, `mcp_approval_requests`, `mcp_executions`, `mcp_exposure_policies`); `upgrade head → downgrade base → upgrade head` doğrulandı.
+- **Frontend, Capability Catalog & Prompt Library:** `/mcp` ekranı (Dashboard, Servers, Tool Registry, Executions & Approvals, Outbound Exposure), dürüst Capability Catalog kayıtları, `docs/prompt-library/PROMPT-013`..`PROMPT-017` ve `docs/user-guide/STAGE5_MCP_GATEWAY_GUIDE.md`.
+
 ## [0.4.0-stage4] - 2026-12-08
 
 ### Added (Aşama 4 — AI Core, Agent Engine & Knowledge Intelligence)

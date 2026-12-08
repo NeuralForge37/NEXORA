@@ -75,6 +75,18 @@ class Permission(StrEnum):
     PROMPTS_PUBLISH = "prompts:publish"
     EVALS_READ = "evals:read"
     EVALS_RUN = "evals:run"
+    # Stage 5: MCP Gateway & Tool Governance (granular least-privilege permissions)
+    MCP_SERVERS_READ = "mcp:servers:read"
+    MCP_SERVERS_REGISTER = "mcp:servers:register"
+    MCP_SERVERS_CONFIGURE = "mcp:servers:configure"
+    MCP_SERVERS_APPROVE = "mcp:servers:approve"
+    MCP_SERVERS_DISABLE = "mcp:servers:disable"
+    MCP_TOOLS_DISCOVER = "mcp:tools:discover"
+    MCP_TOOLS_EXECUTE = "mcp:tools:execute"
+    MCP_POLICIES_MANAGE = "mcp:policies:manage"
+    MCP_EXPOSURE_MANAGE = "mcp:exposure:manage"
+    MCP_HISTORY_READ = "mcp:history:read"
+    MCP_APPROVALS_DECIDE = "mcp:approvals:decide"
 
 
 ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
@@ -111,6 +123,12 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.PROMPTS_READ,
             Permission.EVALS_READ,
             Permission.EVALS_RUN,
+            Permission.MCP_SERVERS_READ,
+            Permission.MCP_SERVERS_DISABLE,
+            Permission.MCP_TOOLS_DISCOVER,
+            Permission.MCP_TOOLS_EXECUTE,
+            Permission.MCP_HISTORY_READ,
+            Permission.MCP_APPROVALS_DECIDE,
         }
     ),
     RoleName.AI_ENGINEER: frozenset(
@@ -136,6 +154,13 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.PROMPTS_PUBLISH,
             Permission.EVALS_READ,
             Permission.EVALS_RUN,
+            Permission.MCP_SERVERS_READ,
+            Permission.MCP_SERVERS_REGISTER,
+            Permission.MCP_SERVERS_CONFIGURE,
+            Permission.MCP_TOOLS_DISCOVER,
+            Permission.MCP_TOOLS_EXECUTE,
+            Permission.MCP_POLICIES_MANAGE,
+            Permission.MCP_HISTORY_READ,
         }
     ),
     RoleName.AGENT_OPERATOR: frozenset(
@@ -154,6 +179,9 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.RAG_READ,
             Permission.PROMPTS_READ,
             Permission.EVALS_READ,
+            Permission.MCP_SERVERS_READ,
+            Permission.MCP_TOOLS_EXECUTE,
+            Permission.MCP_HISTORY_READ,
         }
     ),
     RoleName.AUDITOR: frozenset(
@@ -175,6 +203,8 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.RAG_READ,
             Permission.PROMPTS_READ,
             Permission.EVALS_READ,
+            Permission.MCP_SERVERS_READ,
+            Permission.MCP_HISTORY_READ,
         }
     ),
     RoleName.VIEWER: frozenset(

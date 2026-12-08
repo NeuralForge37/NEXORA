@@ -47,3 +47,13 @@ Güvenlik NEXORA'ya sonradan yamalanan bir eklenti değil, tüm 27 modülün tas
 - **İnsan Onayı Kapıları:** `ops_create_followup_task` gibi yazma etkili araçlar ve yıkıcı/üretim/dış mesajlaşma içeren çoklu ajan talepleri otomatik olarak `BLOCKED_APPROVAL_REQUIRED` ile durdurulur ve Audit Trail'e yazılır.
 - **Prompt & RAG Güvenliği:** Prompt şablonlarında API anahtarı (`AIza`, `sk-`, `PRIVATE KEY`) ve kod etiketleri (`{% ... %}`) reddedilir; RAG parçaları `<UNTRUSTED_RETRIEVED_DOCUMENT>` etiketleriyle karantinaya alınır ve SQL sorgusu düzeyinde `organization_id`/`workspace_id` ile izole edilir.
 - **Çıktı ve Günlük Koruması:** Ajan yürütme adımları ve girdileri kaydedilmeden önce gizli anahtar kalıplarına karşı maskelenir.
+
+
+---
+
+## Aşama 5 Uygulanan MCP Güvenlik Kontrolleri
+
+- **Uzak Streamable HTTP:** Canlıda HTTPS zorunlu, `MCP_REMOTE_ALLOWED_HOSTS` izin listesi, istek anında DNS çözümleme ile SSRF/loopback/özel-IP/cloud-metadata engelleme, `verify_tls=True` zorunluluğu, `follow_redirects=False` ve yönlendirme hedef doğrulaması, Vault üzerinden yalnızca hedef sunucunun sırrının kullanılması.
+- **Yerel `stdio`:** Varsayılan kapalı (`MCP_STDIO_ENABLED=false`); açıldığında yalnızca `MCP_STDIO_ALLOWED_EXECUTABLES` içindeki mutlak yollar kabul edilir, kabuk yorumlayıcıları ve shell metakarakterleri ile CLI argümanında gizli anahtar aktarımı reddedilir.
+- **Politika & Bağlı Onaylar:** 6 risk sınıfı (`FINANCIAL_OR_HIGH_IMPACT` & `DESTRUCTIVE` varsayılan `DENY`), argüman hash + şema parmak izi + TTL + tek kullanımlık tüketimle replay/tampering engelleme, şema kaymasında otomatik kapatma ve yeniden doğrulama zorunluluğu.
+- **Dışa Açık MCP Sunucusu:** Ayrı salt-okunur izin listesi, `LOCAL_ONLY` kısıtı, Vault/ham-DB/audit/shell dışlama ve her çağrıda çağıran RBAC + tenant izolasyonu + Audit Trail kaydı.

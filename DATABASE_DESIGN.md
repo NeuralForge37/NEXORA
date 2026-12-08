@@ -94,3 +94,11 @@ erDiagram
 - **Modül 7 (Prompt Engineering Studio):** `prompt_templates`, `prompt_versions`.
 - **Modül 8 (AI Evaluation & Testing):** `eval_datasets`, `eval_cases`, `eval_runs`, `eval_case_results`.
 - **İzolasyon ve Bütünlük:** Tüm tablolar `organization_id` (ve uygun yerlerde `workspace_id`) ile indekslenmiş olup `upgrade head -> downgrade base -> upgrade head` döngüsü yerel SQLite üzerinde doğrulanmıştır. PostgreSQL 16 + `pgvector` çalışma zamanı doğrulaması CI/PostgreSQL ortamında yapılır.
+
+
+---
+
+## Aşama 5 Eklenen Tablolar (`0004_stage5_mcp_gateway`)
+
+- **Modül 9 (MCP Gateway):** `mcp_servers`, `mcp_discovered_tools`, `mcp_approval_requests`, `mcp_executions`, `mcp_exposure_policies`.
+- **İzolasyon & Doğrulama:** Tüm tablolar `organization_id` (+ isteğe bağlı `workspace_id`) ve benzersiz ad uzayı kısıtlarıyla indekslenmiştir. `0001`→`0004` `upgrade head -> downgrade base -> upgrade head` yerel SQLite üzerinde doğrulanmıştır; PostgreSQL 16 çalışma zamanı doğrulaması CI/PostgreSQL ortamına aittir.

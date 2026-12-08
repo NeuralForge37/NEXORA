@@ -59,6 +59,16 @@ class Settings(BaseSettings):
     rag_max_document_bytes: int = Field(default=512 * 1024, ge=1024, le=5 * 1024 * 1024)
     rag_max_chunks_per_document: int = Field(default=200, ge=1, le=1000)
 
+    # Stage 5: MCP Gateway security & transport settings (stdio disabled by default)
+    mcp_stdio_enabled: bool = False
+    mcp_stdio_allowed_executables: list[str] = Field(default_factory=list)
+    mcp_remote_allowed_hosts: list[str] = Field(default_factory=list)
+    mcp_allow_trusted_local_http: bool = False
+    mcp_default_timeout_seconds: int = Field(default=15, ge=1, le=120)
+    mcp_max_response_bytes: int = Field(default=65536, ge=1024, le=1024 * 1024)
+    mcp_approval_ttl_minutes: int = Field(default=30, ge=1, le=1440)
+    mcp_server_exposure_mode: Literal["LOCAL_ONLY", "DISABLED"] = "LOCAL_ONLY"
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _parse_cors_origins(cls, value: object) -> list[str]:

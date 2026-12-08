@@ -233,6 +233,73 @@ class AgentToolExecutor:
         ]
 
     @staticmethod
+    async def validate_allowed_tool_names_for_org(
+        db: AsyncSession,
+        *,
+        organization_id: str,
+        workspace_id: str | None,
+        tool_names: list[str],
+    ) -> list[str]:
+        """Validate built-in safe tools AND explicitly approved/enabled MCP tools (`mcp::<ns>`)."""
+        from sqlalchemy import select
+
+        from app.modules.mcp_gateway.models import (
+            MCPApprovalStatus,
+            MCPDiscoveredTool,
+            MCPServerRegistration,
+            MCPServerStatus,
+        )
+
+        cleaned: list[str] = []
+        for name in tool_names:
+            if name in BUILTIN_AGENT_TOOLS:
+                if name not in cleaned:
+                    cleaned.append(name)
+                continue
+            if name.startswith("mcp::"):
+                namespaced = name.removeprefix("mcp::")
+                row = (
+                    await db.execute(
+                        select(MCPDiscoveredTool, MCPServerRegistration)
+                        .join(
+                            MCPServerRegistration,
+                            MCPServerRegistration.id == MCPDiscoveredTool.server_id,
+                        )
+                        .where(
+                            MCPDiscoveredTool.organization_id == organization_id,
+                            MCPDiscoveredTool.namespaced_name == namespaced,
+                        )
+                    )
+                ).first()
+                if row is None:
+                    raise ValidationDomainError(
+                        f"MCP tool '{name}' not found in the active organization."
+                    )
+                tool_row, server_row = row
+                if (
+                    server_row.approval_status != MCPApprovalStatus.APPROVED.value
+                    or server_row.status == MCPServerStatus.DISABLED.value
+                ):
+                    raise ForbiddenError(
+                        f"MCP tool '{name}' belongs to an unapproved or disabled MCP server."
+                    )
+                if not tool_row.is_enabled or tool_row.revalidation_required:
+                    raise ForbiddenError(
+                        f"MCP tool '{name}' must be enabled and schema-validated before assignment to an agent."
+                    )
+                if tool_row.workspace_id is not None and workspace_id != tool_row.workspace_id:
+                    raise ForbiddenError(
+                        f"MCP tool '{name}' is scoped to a different workspace."
+                    )
+                if name not in cleaned:
+                    cleaned.append(name)
+                continue
+            raise ValidationDomainError(
+                f"Tool '{name}' is not registered in NEXORA's safe tool registry."
+            )
+        return cleaned
+
+    @staticmethod
     def validate_allowed_tool_names(tool_names: list[str]) -> list[str]:
         cleaned: list[str] = []
         for name in tool_names:
@@ -254,7 +321,57 @@ class AgentToolExecutor:
         allowed_tools: list[str],
         tool_name: str,
         raw_arguments: dict[str, Any],
+        agent_id: str | None = None,
     ) -> dict[str, Any]:
+        # Route approved MCP tools (`mcp::<server_slug>::<tool_name>`) through MCPGatewayService
+        if tool_name.startswith("mcp::"):
+            if tool_name not in allowed_tools:
+                raise ForbiddenError(
+                    f"MCP tool '{tool_name}' is not in this agent's explicit allowed tool list."
+                )
+            from sqlalchemy import select
+
+            from app.modules.mcp_gateway.models import (
+                MCPDiscoveredTool,
+                MCPExecutionStatus,
+            )
+            from app.modules.mcp_gateway.schemas import MCPToolExecuteRequest
+            from app.modules.mcp_gateway.service import MCPGatewayService
+
+            namespaced = tool_name.removeprefix("mcp::")
+            mcp_tool = await db.scalar(
+                select(MCPDiscoveredTool).where(
+                    MCPDiscoveredTool.organization_id == ctx.organization_id,
+                    MCPDiscoveredTool.namespaced_name == namespaced,
+                )
+            )
+            if mcp_tool is None:
+                raise ForbiddenError(
+                    f"MCP tool '{tool_name}' is not available in this organization."
+                )
+            exec_res = await MCPGatewayService.execute_tool(
+                db,
+                ctx=ctx,
+                tool_id=mcp_tool.id,
+                payload=MCPToolExecuteRequest(
+                    arguments=raw_arguments,
+                    workspace_id=workspace_id,
+                    agent_id=agent_id,
+                ),
+                settings=settings,
+            )
+            if exec_res.status == MCPExecutionStatus.BLOCKED_APPROVAL_REQUIRED.value:
+                raise ApprovalRequiredError(
+                    tool_name=tool_name,
+                    reason=exec_res.error_message
+                    or f"MCP tool '{tool_name}' requires human approval.",
+                )
+            if exec_res.status != MCPExecutionStatus.COMPLETED.value:
+                raise ValidationDomainError(
+                    exec_res.error_message or f"MCP tool '{tool_name}' failed ({exec_res.status})."
+                )
+            return {"mcp_tool": namespaced, "result": exec_res.result_summary}
+
         tool = BUILTIN_AGENT_TOOLS.get(tool_name)
         if tool is None:
             raise ValidationDomainError(f"Unregistered tool '{tool_name}' is denied.")

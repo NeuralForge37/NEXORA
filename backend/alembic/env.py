@@ -19,6 +19,7 @@ from app.modules.auth import models as _auth_models  # noqa: F401
 from app.modules.crm import models as _crm_models  # noqa: F401
 from app.modules.data_management import models as _data_models  # noqa: F401
 from app.modules.evaluations import models as _eval_models  # noqa: F401
+from app.modules.mcp_gateway import models as _mcp_models  # noqa: F401
 from app.modules.operations import models as _ops_models  # noqa: F401
 from app.modules.prompts import models as _prompt_models  # noqa: F401
 from app.modules.rag import models as _rag_models  # noqa: F401

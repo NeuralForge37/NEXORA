@@ -196,7 +196,12 @@ class AgentService:
         ws_id = await _ensure_workspace(
             db, organization_id=ctx.organization_id, workspace_id=payload.workspace_id
         )
-        validated_tools = AgentToolExecutor.validate_allowed_tool_names(payload.allowed_tools)
+        validated_tools = await AgentToolExecutor.validate_allowed_tool_names_for_org(
+            db,
+            organization_id=ctx.organization_id,
+            workspace_id=ws_id,
+            tool_names=payload.allowed_tools,
+        )
         if payload.prompt_template_id:
             await _resolve_linked_prompt_text(
                 db,
@@ -503,6 +508,7 @@ class AgentService:
                             allowed_tools=list(agent.allowed_tools_json or []),
                             tool_name=planned.tool_name,
                             raw_arguments=planned.arguments,
+                            agent_id=agent.id,
                         )
                     except ApprovalRequiredError as appr_err:
                         final_status = ExecutionStatus.BLOCKED_APPROVAL_REQUIRED.value

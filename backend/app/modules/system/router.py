@@ -15,6 +15,7 @@ from app.core.schemas import build_envelope
 from app.modules.agents.models import AIAgent
 from app.modules.crm.models import CRMCompany, CRMOpportunity
 from app.modules.evaluations.models import EvalDataset
+from app.modules.mcp_gateway.models import MCPExposurePolicy, MCPServerRegistration
 from app.modules.operations.models import OpsTask
 from app.modules.prompts.models import PromptTemplate
 from app.modules.rag.models import DocumentStatus, RAGDocument
@@ -94,6 +95,9 @@ async def get_environment_status(
                 if settings.database_backend == "postgresql_pgvector"
                 else "sqlite_vector_store"
             ),
+            "mcp_stdio_enabled": settings.mcp_stdio_enabled,
+            "mcp_remote_allowed_hosts_count": len(settings.mcp_remote_allowed_hosts),
+            "mcp_server_exposure_mode": settings.mcp_server_exposure_mode,
         },
         request_id=ctx.request_id,
         execution_mode=settings.default_execution_mode,
@@ -188,6 +192,25 @@ async def list_capability_catalog(
             await db.execute(
                 select(func.count(EvalDataset.id)).where(
                     EvalDataset.organization_id == ctx.organization_id
+                )
+            )
+        ).scalar_one()
+    )
+    mcp_server_count = int(
+        (
+            await db.execute(
+                select(func.count(MCPServerRegistration.id)).where(
+                    MCPServerRegistration.organization_id == ctx.organization_id
+                )
+            )
+        ).scalar_one()
+    )
+    mcp_exposure_enabled_count = int(
+        (
+            await db.execute(
+                select(func.count(MCPExposurePolicy.id)).where(
+                    MCPExposurePolicy.organization_id == ctx.organization_id,
+                    MCPExposurePolicy.is_enabled.is_(True),
                 )
             )
         ).scalar_one()
@@ -550,6 +573,83 @@ async def list_capability_catalog(
             "technical_details": {
                 "modules": ["Module 8: AI Evaluation & Testing"],
                 "endpoints": ["/api/v1/evals/datasets", "/api/v1/evals/runs", "/api/v1/evals/compare"],
+            },
+        },
+        # ---- STAGE 5 MCP GATEWAY & TOOL GOVERNANCE (LOCAL PROTOCOL VERIFIED; REMOTE REQUIRES ALLOWLIST & APPROVAL) ----
+        {
+            "key": "mcp-gateway-client",
+            "title": "MCP Gateway & External Tool Governance",
+            "category": "Integrations & Protocol",
+            "business_problem": "Connect NEXORA and AI agents to existing business systems over MCP without surrendering RBAC, tenant isolation, SSRF defense, or human approval control.",
+            "expected_outcome": "Controlled MCP server registration, approval lifecycle, namespaced tool discovery, schema-drift revalidation, 6-tier risk policy engine, and single-use bound approvals.",
+            "stage_target": "Stage 5 (Local Protocol Verified / Remote Allowlist Required)",
+            "status": "ACTIVE",
+            "availability_state": "SIMULATION",
+            "supported_modes": ["SIMULATION", "LOCAL", "SANDBOX", "LIVE"],
+            "active_mode": "LOCAL",
+            "works_offline": True,
+            "route_path": "/mcp",
+            "required_permissions": [
+                "mcp:servers:read",
+                "mcp:servers:register",
+                "mcp:servers:approve",
+                "mcp:tools:discover",
+                "mcp:tools:execute",
+                "mcp:policies:manage",
+            ],
+            "required_integrations": [
+                "Official Python MCP SDK (mcp==2.3.0)",
+                "Streamable HTTP (HTTPS + host allowlist) or explicitly allowlisted stdio",
+            ],
+            "configuration_requirements": [
+                "Local protocol verification runs offline via LOCAL_IN_MEMORY_TEST (not a remote LIVE proof)",
+                "Remote Streamable HTTP requires HTTPS and explicit MCP_REMOTE_ALLOWED_HOSTS allowlist",
+                "Local stdio transport is disabled by default (MCP_STDIO_ENABLED=false)",
+            ],
+            "limitations": [
+                "Remote LIVE MCP servers are NOT marked LIVE based on local test servers; real external connectivity requires owner-approved HTTPS server registration.",
+                "FINANCIAL_OR_HIGH_IMPACT tools are blocked by policy in Stage 5; DESTRUCTIVE tools default to denied.",
+            ],
+            "prerequisites": [
+                {"label": "Active workspace created", "met": has_workspace},
+                {"label": "At least one MCP server registered", "met": mcp_server_count > 0},
+            ],
+            "technical_details": {
+                "modules": ["Module 9: MCP Gateway", "Module 15: Secrets Vault", "Module 18: Audit Trail"],
+                "transports": ["STREAMABLE_HTTP (HTTPS + SSRF guard)", "STDIO (disabled by default)", "LOCAL_IN_MEMORY_TEST (local test evidence)"],
+                "security": ["Explicit host/executable allowlists", "Schema fingerprint drift detection", "Single-use argument-bound approvals"],
+            },
+        },
+        {
+            "key": "mcp-outbound-server",
+            "title": "NEXORA Outbound MCP Server (Allowlisted Read-Only)",
+            "category": "Integrations & Protocol",
+            "business_problem": "Allow authorized local AI clients to query selected NEXORA CRM, task, dashboard, report, and RAG capabilities without exposing Secrets Vault or raw database access.",
+            "expected_outcome": "Separate explicit read-only MCP exposure allowlist enforcing caller RBAC, organization/workspace scope, and hash-chained audit logging.",
+            "stage_target": "Stage 5 (LOCAL_ONLY Mode)",
+            "status": "ACTIVE",
+            "availability_state": "SIMULATION",
+            "supported_modes": ["LOCAL"],
+            "active_mode": "LOCAL",
+            "works_offline": True,
+            "route_path": "/mcp",
+            "required_permissions": ["mcp:servers:read", "mcp:exposure:manage"],
+            "required_integrations": ["Built-in NEXORA MCPServer (mcp==2.3.0)"],
+            "configuration_requirements": [
+                "Restricted to LOCAL_ONLY until remote OAuth/mTLS MCP caller authentication is implemented",
+                "Each read-only capability must be explicitly enabled per organization",
+            ],
+            "limitations": [
+                "Unauthenticated remote MCP exposure is intentionally prohibited.",
+                "Secrets Vault values, raw database queries, unrestricted audit logs, shell/filesystem, and unapproved writes can never be exposed.",
+            ],
+            "prerequisites": [
+                {"label": "Active workspace created", "met": has_workspace},
+                {"label": "At least one read-only capability enabled for MCP exposure", "met": mcp_exposure_enabled_count > 0},
+            ],
+            "technical_details": {
+                "modules": ["Module 9: NEXORA Outbound MCP Server"],
+                "endpoints": ["/api/v1/mcp/exposures", "/api/v1/mcp/exposures/{capability_key}"],
             },
         },
         # ---- STAGE 5-7 PLANNED CAPABILITIES (HONESTLY LABELED) ----
