@@ -791,3 +791,196 @@ export interface MCPExposurePolicy {
   workspace_id: string | null;
   availability_note: string;
 }
+
+// ---- Stage 6: Workflow Automation, API/Webhook Hub & Integration Marketplace ----
+
+export interface WorkflowActionMeta {
+  action_type: string;
+  description: string;
+  risk_class: string;
+  required_permission: string;
+  is_idempotent: boolean;
+  timeout_seconds: number;
+  default_requires_approval: boolean;
+}
+
+export interface WorkflowVersion {
+  id: string;
+  workflow_id: string;
+  version_number: number;
+  status: string;
+  trigger_config: Record<string, unknown>;
+  steps: Array<Record<string, unknown>>;
+  changelog: string;
+  published_at: string | null;
+  created_at: string;
+}
+
+export interface AutomationWorkflow {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  name: string;
+  slug: string;
+  description: string;
+  environment_mode: ExecutionMode;
+  status: string;
+  latest_version: number;
+  published_version: number | null;
+  max_steps: number;
+  timeout_seconds: number;
+  owner_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+  versions: WorkflowVersion[];
+}
+
+export interface WorkflowStepRun {
+  id: string;
+  step_index: number;
+  step_id: string;
+  action_type: string;
+  risk_class: string;
+  status: string;
+  retry_count: number;
+  input_summary: Record<string, unknown>;
+  output_summary: Record<string, unknown>;
+  error_message: string | null;
+  duration_ms: number;
+  approval_id: string | null;
+  created_at: string;
+}
+
+export interface WorkflowRun {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  workflow_id: string;
+  version_number: number;
+  trigger_type: string;
+  environment_mode: string;
+  correlation_id: string;
+  status: string;
+  input_payload: Record<string, unknown>;
+  output_payload: Record<string, unknown>;
+  error_message: string | null;
+  retry_count: number;
+  nesting_depth: number;
+  actor_user_id: string | null;
+  started_at: string;
+  completed_at: string | null;
+  steps: WorkflowStepRun[];
+}
+
+export interface WorkflowApproval {
+  id: string;
+  workflow_id: string;
+  version_number: number;
+  run_id: string;
+  step_id: string;
+  action_type: string;
+  arguments_sha256: string;
+  arguments_preview: Record<string, unknown>;
+  status: string;
+  expires_at: string;
+  created_at: string;
+}
+
+export interface APIConnector {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  name: string;
+  slug: string;
+  description: string;
+  base_url: string;
+  auth_type: "NONE" | "API_KEY_VAULT" | "BEARER_VAULT";
+  auth_header_name: string;
+  vault_secret_id: string | null;
+  allowed_methods: string[];
+  allowed_endpoint_patterns: string[];
+  environment_mode: ExecutionMode;
+  trusted_local_infra: boolean;
+  timeout_seconds: number;
+  max_response_bytes: number;
+  rate_limit_per_minute: number;
+  status: string;
+  health_status: string;
+  last_tested_at: string | null;
+  last_error_summary: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WebhookEndpoint {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  direction: "INBOUND" | "OUTBOUND";
+  name: string;
+  slug: string;
+  target_url: string | null;
+  trusted_local_infra: boolean;
+  vault_secret_id: string;
+  signature_configured: boolean;
+  allowed_events: string[];
+  target_workflow_id: string | null;
+  environment_mode: ExecutionMode;
+  timeout_seconds: number;
+  max_retries: number;
+  is_enabled: boolean;
+  inbound_path: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WebhookDelivery {
+  id: string;
+  webhook_id: string;
+  direction: string;
+  event_type: string;
+  idempotency_key: string | null;
+  payload_sha256: string;
+  signature_valid: boolean;
+  status: string;
+  attempt_count: number;
+  http_status: number | null;
+  response_summary: Record<string, unknown>;
+  error_message: string | null;
+  workflow_run_id: string | null;
+  created_at: string;
+}
+
+export interface MarketplaceEntry {
+  key: string;
+  name: string;
+  category: string;
+  integration_kind: string;
+  business_problem: string;
+  supported_capabilities: string[];
+  required_configuration: string[];
+  auth_method: string;
+  required_permissions: string[];
+  risk_class: string;
+  supported_environments: string[];
+  connection_status: string;
+  setup_status: string;
+  provider_limitations: string[];
+  pricing_caveats: string[];
+  documentation_path: string;
+}
+
+export interface ProviderConnection {
+  id: string;
+  provider_key: "n8n" | "make" | "zapier";
+  name: string;
+  slug: string;
+  environment_mode: ExecutionMode;
+  approval_status: string;
+  status: string;
+  config: Record<string, unknown>;
+  vault_secret_id: string | null;
+  last_health_status: string;
+  last_error_summary: string | null;
+  created_at: string;
+}

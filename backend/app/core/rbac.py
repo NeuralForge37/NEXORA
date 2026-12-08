@@ -87,6 +87,23 @@ class Permission(StrEnum):
     MCP_EXPOSURE_MANAGE = "mcp:exposure:manage"
     MCP_HISTORY_READ = "mcp:history:read"
     MCP_APPROVALS_DECIDE = "mcp:approvals:decide"
+    # Stage 6: Workflow Automation, API & Webhook Hub, Integration Marketplace
+    WORKFLOWS_READ = "workflows:read"
+    WORKFLOWS_WRITE = "workflows:write"
+    WORKFLOWS_PUBLISH = "workflows:publish"
+    WORKFLOWS_EXECUTE = "workflows:execute"
+    WORKFLOWS_CANCEL = "workflows:cancel"
+    WORKFLOWS_APPROVE = "workflows:approve"
+    CONNECTORS_READ = "connectors:read"
+    CONNECTORS_WRITE = "connectors:write"
+    CONNECTORS_DISABLE = "connectors:disable"
+    WEBHOOKS_MANAGE = "webhooks:manage"
+    WEBHOOKS_HISTORY_READ = "webhooks:history:read"
+    INTEGRATIONS_REGISTER = "integrations:register"
+    INTEGRATIONS_APPROVE = "integrations:approve"
+    INTEGRATIONS_DISABLE = "integrations:disable"
+    MARKETPLACE_READ = "marketplace:read"
+    PROVIDERS_MANAGE = "providers:manage"
 
 
 ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
@@ -129,6 +146,20 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.MCP_TOOLS_EXECUTE,
             Permission.MCP_HISTORY_READ,
             Permission.MCP_APPROVALS_DECIDE,
+            Permission.WORKFLOWS_READ,
+            Permission.WORKFLOWS_WRITE,
+            Permission.WORKFLOWS_PUBLISH,
+            Permission.WORKFLOWS_EXECUTE,
+            Permission.WORKFLOWS_CANCEL,
+            Permission.WORKFLOWS_APPROVE,
+            Permission.CONNECTORS_READ,
+            Permission.CONNECTORS_WRITE,
+            Permission.CONNECTORS_DISABLE,
+            Permission.WEBHOOKS_MANAGE,
+            Permission.WEBHOOKS_HISTORY_READ,
+            Permission.INTEGRATIONS_REGISTER,
+            Permission.INTEGRATIONS_DISABLE,
+            Permission.MARKETPLACE_READ,
         }
     ),
     RoleName.AI_ENGINEER: frozenset(
@@ -161,6 +192,13 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.MCP_TOOLS_EXECUTE,
             Permission.MCP_POLICIES_MANAGE,
             Permission.MCP_HISTORY_READ,
+            Permission.WORKFLOWS_READ,
+            Permission.WORKFLOWS_WRITE,
+            Permission.WORKFLOWS_EXECUTE,
+            Permission.CONNECTORS_READ,
+            Permission.WEBHOOKS_HISTORY_READ,
+            Permission.INTEGRATIONS_REGISTER,
+            Permission.MARKETPLACE_READ,
         }
     ),
     RoleName.AGENT_OPERATOR: frozenset(
@@ -182,6 +220,11 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.MCP_SERVERS_READ,
             Permission.MCP_TOOLS_EXECUTE,
             Permission.MCP_HISTORY_READ,
+            Permission.WORKFLOWS_READ,
+            Permission.WORKFLOWS_EXECUTE,
+            Permission.CONNECTORS_READ,
+            Permission.WEBHOOKS_HISTORY_READ,
+            Permission.MARKETPLACE_READ,
         }
     ),
     RoleName.AUDITOR: frozenset(
@@ -205,6 +248,10 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.EVALS_READ,
             Permission.MCP_SERVERS_READ,
             Permission.MCP_HISTORY_READ,
+            Permission.WORKFLOWS_READ,
+            Permission.CONNECTORS_READ,
+            Permission.WEBHOOKS_HISTORY_READ,
+            Permission.MARKETPLACE_READ,
         }
     ),
     RoleName.VIEWER: frozenset(
@@ -220,6 +267,8 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.RAG_READ,
             Permission.PROMPTS_READ,
             Permission.EVALS_READ,
+            Permission.WORKFLOWS_READ,
+            Permission.MARKETPLACE_READ,
         }
     ),
 }

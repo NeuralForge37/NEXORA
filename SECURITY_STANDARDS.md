@@ -57,3 +57,12 @@ Güvenlik NEXORA'ya sonradan yamalanan bir eklenti değil, tüm 27 modülün tas
 - **Yerel `stdio`:** Varsayılan kapalı (`MCP_STDIO_ENABLED=false`); açıldığında yalnızca `MCP_STDIO_ALLOWED_EXECUTABLES` içindeki mutlak yollar kabul edilir, kabuk yorumlayıcıları ve shell metakarakterleri ile CLI argümanında gizli anahtar aktarımı reddedilir.
 - **Politika & Bağlı Onaylar:** 6 risk sınıfı (`FINANCIAL_OR_HIGH_IMPACT` & `DESTRUCTIVE` varsayılan `DENY`), argüman hash + şema parmak izi + TTL + tek kullanımlık tüketimle replay/tampering engelleme, şema kaymasında otomatik kapatma ve yeniden doğrulama zorunluluğu.
 - **Dışa Açık MCP Sunucusu:** Ayrı salt-okunur izin listesi, `LOCAL_ONLY` kısıtı, Vault/ham-DB/audit/shell dışlama ve her çağrıda çağıran RBAC + tenant izolasyonu + Audit Trail kaydı.
+
+
+---
+
+## Aşama 6 Uygulanan Otomasyon, Webhook & Bağlayıcı Güvenlik Kontrolleri
+
+- **İş Akışı Güvenliği:** Keyfi Python/shell/SQL/dosya çalıştırma ve `eval`/`exec` yasaktır; yalnızca izinli 12 eylem ve yapısal koşul AST'si kabul edilir; yayınlanmış sürümler değişmezdir (`409`), ortam yükseltme (`SIMULATION`→`LIVE`) engellenir (`403`), döngüsel grafikler DFS ile reddedilir (`422`).
+- **API Bağlayıcı Güvenliği:** URL query string'de gizli anahtar yasaktır; yalnızca Vault destekli başlık kimlik doğrulaması (`API_KEY_VAULT`/`BEARER_VAULT`), HTTPS + `CONNECTOR_ALLOWED_HOSTS` + istek anı DNS/SSRF/özel-IP/cloud-metadata engellemesi, `verify=True` TLS, redirect engeli ve boyut/zaman aşımı sınırları uygulanır.
+- **Webhook & Idempotency Güvenliği:** Sabit zamanlı `HMAC-SHA256` doğrulama, `±300s` replay penceresi, `256 KB` gövde sınırı, zorunlu `application/json` ve `Idempotency-Key`; eşzamanlı kopya teslimatlar `DUPLICATE` olarak tekilleştirilir, farklı gövdeyle aynı anahtar `409 Conflict` döner.

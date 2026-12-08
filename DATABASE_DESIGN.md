@@ -102,3 +102,13 @@ erDiagram
 
 - **Modül 9 (MCP Gateway):** `mcp_servers`, `mcp_discovered_tools`, `mcp_approval_requests`, `mcp_executions`, `mcp_exposure_policies`.
 - **İzolasyon & Doğrulama:** Tüm tablolar `organization_id` (+ isteğe bağlı `workspace_id`) ve benzersiz ad uzayı kısıtlarıyla indekslenmiştir. `0001`→`0004` `upgrade head -> downgrade base -> upgrade head` yerel SQLite üzerinde doğrulanmıştır; PostgreSQL 16 çalışma zamanı doğrulaması CI/PostgreSQL ortamına aittir.
+
+
+---
+
+## Aşama 6 Eklenen Tablolar (`0005_stage6_workflow_automation`)
+
+- **Modül 10 (Workflow Automation Center):** `automation_workflows`, `automation_workflow_versions`, `automation_workflow_runs`, `automation_workflow_step_runs`, `automation_workflow_approvals`.
+- **Modül 13 (API & Webhook Hub + Idempotency):** `api_connectors`, `webhook_endpoints`, `webhook_deliveries`, `idempotency_records`.
+- **Modül 27 (Automation Providers):** `automation_provider_connections`.
+- **Doğrulama:** `0001`–`0005` `upgrade head -> downgrade base -> upgrade head` yerel SQLite üzerinde doğrulandı; PostgreSQL 16 çalışma zamanı CI/PostgreSQL ortamına aittir.

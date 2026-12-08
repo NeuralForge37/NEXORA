@@ -69,6 +69,17 @@ class Settings(BaseSettings):
     mcp_approval_ttl_minutes: int = Field(default=30, ge=1, le=1440)
     mcp_server_exposure_mode: Literal["LOCAL_ONLY", "DISABLED"] = "LOCAL_ONLY"
 
+    # Stage 6: Workflow Automation, API/Webhook Hub & Platform Adapters
+    automation_max_workflow_steps: int = Field(default=25, ge=1, le=100)
+    automation_max_execution_seconds: int = Field(default=60, ge=1, le=300)
+    automation_max_nesting_depth: int = Field(default=3, ge=1, le=5)
+    webhook_max_body_bytes: int = Field(default=262144, ge=1024, le=2 * 1024 * 1024)
+    webhook_timestamp_tolerance_seconds: int = Field(default=300, ge=30, le=3600)
+    connector_allowed_hosts: list[str] = Field(default_factory=list)
+    connector_allow_trusted_local_http: bool = False
+    connector_max_response_bytes: int = Field(default=65536, ge=1024, le=1024 * 1024)
+    external_automation_providers_enabled: bool = False
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _parse_cors_origins(cls, value: object) -> list[str]:

@@ -4,6 +4,15 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) ve [Semantic V
 
 ---
 
+## [0.6.0-stage6] - 2026-12-08
+
+### Added (Aşama 6 — Workflow Automation, API & Webhook Hub, Integration Marketplace)
+- **Modül 10 — Workflow Automation Center:** Sürümlü ve yayınlandıktan sonra değişmez (`409`) iş akışları, 5 tetikleyici türü (`MANUAL`, `INBOUND_WEBHOOK`, `INTERNAL_EVENT`, `SCHEDULED` sözleşmesi/`PENDING_SCHEDULER`, `EXTERNAL_INTEGRATION`), 12 güvenli eylem kataloğu (keyfi Python/shell/SQL yok), `eval` içermeyen deterministik koşul değerlendiricisi (`equals`, `not_equals`, `gt`, `lt`, `contains`, `exists`, `and`, `or`, `not`), DFS döngü tespiti, ortam ayrımı (`SIMULATION`/`LOCAL`/`SANDBOX`/`LIVE`), tek kullanımlık bağlı insan onayı kapıları, adım düzeyi yürütme izleri ve iptal desteği.
+- **Modül 13 — API & Webhook Integration Hub + Idempotency:** Vault destekli (`NONE`/`API_KEY_VAULT`/`BEARER_VAULT`) ve SSRF/DNS-rebinding/TLS/redirect/metot/boyut korumalı REST API bağlayıcıları; sabit zamanlı `HMAC-SHA256` imzalı gelen/giden webhook'lar, `±300s` replay penceresi, organizasyon kapsamlı eşzamanlı-güvenli `IdempotencyService` (`DUPLICATE` vs `409 Conflict`) ve yalnızca idempotent giden çağrılar için sınırlı yeniden deneme.
+- **Modül 27 — Integration Marketplace & Otomasyon Adaptörleri (`n8n`, `Make`, `Zapier`):** 11 kategorili dürüst iş entegrasyon kataloğu (genel REST bağlayıcısı ile özel satıcı entegrasyonları açıkça ayrıldı), n8n SUL uyumlu dış motor adaptörü, Make Custom Webhook/Token adaptörü ve Zapier Catch Hook adaptörü (harici çağrılar varsayılan kapalı).
+- **Alembic Migrasyonu `0005_stage6_workflow_automation`:** 10 yeni tablo; `0001`–`0005` `upgrade head → downgrade base → upgrade head` doğrulandı.
+- **Frontend, Capability Catalog & Prompt Library:** `/workflows`, `/integrations`, `/marketplace` React + TypeScript ekranları, dürüst Capability Catalog kayıtları, `docs/prompt-library/PROMPT-018`..`PROMPT-024` ve `docs/user-guide/STAGE6_AUTOMATION_GUIDE.md`.
+
 ## [0.5.0-stage5] - 2026-12-08
 
 ### Added (Aşama 5 — MCP Gateway, Server/Client Integration & Tool Governance)

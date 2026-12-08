@@ -9,12 +9,15 @@ import {
   FileCode2,
   FlaskConical,
   FolderKanban,
+  GitBranch,
   KeyRound,
   LayoutDashboard,
   LogOut,
   Plug,
   ScrollText,
   Settings,
+  Store,
+  Webhook,
 } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "./AuthContext";
@@ -113,6 +116,27 @@ export function AppShell() {
             <NavLink to="/mcp" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
               <Plug size={17} />
               <span>MCP Gateway</span>
+            </NavLink>
+          )}
+
+          {hasPermission("workflows:read") && (
+            <NavLink to="/workflows" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <GitBranch size={17} />
+              <span>Workflows</span>
+            </NavLink>
+          )}
+
+          {(hasPermission("connectors:read") || hasPermission("webhooks:history:read")) && (
+            <NavLink to="/integrations" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <Webhook size={17} />
+              <span>API &amp; Webhooks</span>
+            </NavLink>
+          )}
+
+          {hasPermission("marketplace:read") && (
+            <NavLink to="/marketplace" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <Store size={17} />
+              <span>Marketplace</span>
             </NavLink>
           )}
 

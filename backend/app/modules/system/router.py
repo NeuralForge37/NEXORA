@@ -15,11 +15,14 @@ from app.core.schemas import build_envelope
 from app.modules.agents.models import AIAgent
 from app.modules.crm.models import CRMCompany, CRMOpportunity
 from app.modules.evaluations.models import EvalDataset
+from app.modules.integrations.models import APIConnector, WebhookEndpoint
+from app.modules.marketplace.models import AutomationProviderConnection
 from app.modules.mcp_gateway.models import MCPExposurePolicy, MCPServerRegistration
 from app.modules.operations.models import OpsTask
 from app.modules.prompts.models import PromptTemplate
 from app.modules.rag.models import DocumentStatus, RAGDocument
 from app.modules.vault.models import VaultSecret
+from app.modules.workflows.models import AutomationWorkflow
 from app.modules.workspaces.models import Workspace, WorkspaceStatus
 
 system_router = APIRouter(tags=["System & Capabilities"])
@@ -211,6 +214,42 @@ async def list_capability_catalog(
                 select(func.count(MCPExposurePolicy.id)).where(
                     MCPExposurePolicy.organization_id == ctx.organization_id,
                     MCPExposurePolicy.is_enabled.is_(True),
+                )
+            )
+        ).scalar_one()
+    )
+    workflow_count = int(
+        (
+            await db.execute(
+                select(func.count(AutomationWorkflow.id)).where(
+                    AutomationWorkflow.organization_id == ctx.organization_id
+                )
+            )
+        ).scalar_one()
+    )
+    connector_count = int(
+        (
+            await db.execute(
+                select(func.count(APIConnector.id)).where(
+                    APIConnector.organization_id == ctx.organization_id
+                )
+            )
+        ).scalar_one()
+    )
+    webhook_count = int(
+        (
+            await db.execute(
+                select(func.count(WebhookEndpoint.id)).where(
+                    WebhookEndpoint.organization_id == ctx.organization_id
+                )
+            )
+        ).scalar_one()
+    )
+    provider_conn_count = int(
+        (
+            await db.execute(
+                select(func.count(AutomationProviderConnection.id)).where(
+                    AutomationProviderConnection.organization_id == ctx.organization_id
                 )
             )
         ).scalar_one()
@@ -650,6 +689,103 @@ async def list_capability_catalog(
             "technical_details": {
                 "modules": ["Module 9: NEXORA Outbound MCP Server"],
                 "endpoints": ["/api/v1/mcp/exposures", "/api/v1/mcp/exposures/{capability_key}"],
+            },
+        },
+        # ---- STAGE 6 WORKFLOW AUTOMATION, API/WEBHOOK HUB & INTEGRATION MARKETPLACE ----
+        {
+            "key": "workflow-automation-center",
+            "title": "Workflow Automation Center",
+            "category": "Workflow Automation",
+            "business_problem": "Automate multi-step CRM, operations, RAG, AI agent, MCP, and API processes with strict version control, conditional branches, and human approvals.",
+            "expected_outcome": "Immutable published workflows, cycle-checked deterministic execution, bound approvals, and step-level audit traces without unrestricted code execution.",
+            "stage_target": "Stage 6 (Operational in SIMULATION / LOCAL)",
+            "status": "ACTIVE",
+            "availability_state": "SIMULATION",
+            "supported_modes": ["SIMULATION", "LOCAL", "SANDBOX", "LIVE"],
+            "active_mode": "SIMULATION",
+            "works_offline": True,
+            "route_path": "/workflows",
+            "required_permissions": ["workflows:read", "workflows:write", "workflows:publish", "workflows:execute"],
+            "required_integrations": ["Built-in Deterministic Workflow Engine"],
+            "configuration_requirements": [
+                "Manual, inbound webhook, and internal event triggers work locally",
+                "Scheduled cron triggers are stored as contracts only (PENDING_SCHEDULER without external worker)",
+            ],
+            "limitations": [
+                "Scheduled triggers do not auto-fire in local SQLite dev mode without an external production scheduler.",
+                "Arbitrary Python, shell, SQL, or eval expressions are strictly prohibited.",
+            ],
+            "prerequisites": [
+                {"label": "Active workspace created", "met": has_workspace},
+                {"label": "At least one workflow created", "met": workflow_count > 0},
+            ],
+            "technical_details": {
+                "modules": ["Module 10: Workflow Automation Center", "Module 18: Audit Trail"],
+                "endpoints": ["/api/v1/workflows", "/api/v1/workflows/{id}/execute", "/api/v1/workflows/actions/catalog"],
+            },
+        },
+        {
+            "key": "api-webhook-hub",
+            "title": "API & Signed Webhook Integration Hub",
+            "category": "Integrations & Protocol",
+            "business_problem": "Connect NEXORA to existing company REST APIs and webhooks safely with SSRF protection, HMAC-SHA256 verification, and idempotent delivery.",
+            "expected_outcome": "Vault-backed REST connectors, replay-protected signed inbound/outbound webhooks, and duplicate-safe idempotency ledgers.",
+            "stage_target": "Stage 6 (Generic REST & Signed Webhooks Operational)",
+            "status": "ACTIVE",
+            "availability_state": "SIMULATION",
+            "supported_modes": ["SIMULATION", "LOCAL", "SANDBOX", "LIVE"],
+            "active_mode": "LOCAL",
+            "works_offline": True,
+            "route_path": "/integrations",
+            "required_permissions": ["connectors:read", "connectors:write", "webhooks:manage", "webhooks:history:read"],
+            "required_integrations": ["Generic REST API Connector", "HMAC-SHA256 Webhook Engine"],
+            "configuration_requirements": [
+                "External hosts require HTTPS and explicit CONNECTOR_ALLOWED_HOSTS allowlisting",
+                "Webhook HMAC secrets must be stored in AES-256-GCM Secrets Vault",
+            ],
+            "limitations": [
+                "Generic REST connector is NOT a completed vendor-specific Salesforce/HubSpot/OAuth integration.",
+                "Durable background webhook retry queues are scheduled for Stage 9.",
+            ],
+            "prerequisites": [
+                {"label": "Active workspace created", "met": has_workspace},
+                {"label": "API connector or webhook registered", "met": (connector_count + webhook_count) > 0},
+            ],
+            "technical_details": {
+                "modules": ["Module 13: API & Webhook Hub", "Module 15: Secrets Vault"],
+                "security": ["Constant-time HMAC-SHA256", "Replay timestamp window", "Idempotency ledger", "SSRF/DNS-rebinding defense"],
+            },
+        },
+        {
+            "key": "integration-marketplace-adapters",
+            "title": "Integration Marketplace & n8n / Make / Zapier Adapters",
+            "category": "Integrations & Protocol",
+            "business_problem": "Discover business integrations honestly and orchestrate existing n8n, Make, or Zapier automations without vendor lock-in.",
+            "expected_outcome": "Transparent business integration catalog plus provider-independent adapters respecting n8n SUL, Make quotas, and Zapier webhook boundaries.",
+            "stage_target": "Stage 6 (Simulation Adapters Verified; External Providers Disabled by Default)",
+            "status": "ACTIVE",
+            "availability_state": "SIMULATION",
+            "supported_modes": ["SIMULATION", "LOCAL", "SANDBOX", "LIVE"],
+            "active_mode": "SIMULATION",
+            "works_offline": True,
+            "route_path": "/marketplace",
+            "required_permissions": ["marketplace:read", "integrations:register", "integrations:approve", "providers:manage"],
+            "required_integrations": ["n8n Adapter (External SUL)", "Make Webhook Adapter", "Zapier Catch Hook Adapter"],
+            "configuration_requirements": [
+                "External provider calls are disabled by default (EXTERNAL_AUTOMATION_PROVIDERS_ENABLED=false)",
+                "Non-simulation provider traffic requires explicit owner approval, Vault credentials, and host allowlist",
+            ],
+            "limitations": [
+                "Simulation adapters verify contracts offline and NEVER claim real external execution.",
+                "Zapier supports Catch Hook webhook triggering only (no public arbitrary Zap listing API).",
+            ],
+            "prerequisites": [
+                {"label": "Active workspace created", "met": has_workspace},
+                {"label": "At least one automation provider connection configured", "met": provider_conn_count > 0},
+            ],
+            "technical_details": {
+                "modules": ["Module 27: Integration Marketplace"],
+                "adapters": ["N8nAdapter", "MakeAdapter", "ZapierAdapter"],
             },
         },
         # ---- STAGE 5-7 PLANNED CAPABILITIES (HONESTLY LABELED) ----

@@ -58,3 +58,13 @@ Bir aşamanın tamamlanması için:
 - **Statik & Güvenlik Analizi:** `ruff check app tests` (0 hata), `mypy app` (95 dosya, 0 hata), `bandit -r app -q` (0 bulgu), CI YAML ve gizli anahtar taraması temiz.
 - **Frontend:** `tsc --noEmit` (0 hata), `eslint .` (0 hata), `vitest run` (11/11 test / 4 dosya), `vite build` başarılı.
 - **Dürüstlük Sınırı:** Yerel `mcp==2.3.0` protokol testleri `LOCAL_IN_MEMORY_TEST` ile yapılmıştır; uzak canlı SaaS MCP sunucusu veya PostgreSQL 16 sunucusu üzerinde çalışma zamanı doğrulaması yapılmamıştır.
+
+
+---
+
+## Aşama 6 Doğrulanmış Test Kapsamı
+
+- **Backend (`pytest` — 50/50 Geçti, SQLite):** `test_workflows.py`, `test_integrations_and_webhooks.py` (eşzamanlı `asyncio.gather` webhook kopya testi dahil), `test_marketplace_and_adapters.py`, `test_stage6_e2e_acceptance.py` (23 adımlı E2E kabul testi), `test_migrations.py` (`0001`–`0005` round-trip) ve tüm Aşama 2–5 regresyon testleri.
+- **Statik & Güvenlik Analizi:** `ruff check app tests` (0 hata), `mypy app` (115 dosya, 0 hata), `bandit -r app -q` (0 bulgu), CI YAML & gizli anahtar taraması temiz.
+- **Frontend:** `tsc --noEmit` (0 hata), `eslint .` (0 hata), `vitest run` (14/14 test / 5 dosya), `vite build` başarılı.
+- **Dürüstlük Sınırı:** Harici n8n/Make/Zapier hesaplarına, ücretli API'lere veya PostgreSQL 16 sunucusuna yerel ortamda bağlantı kurulmamıştır; tüm dış sağlayıcı testleri açıkça etiketli `SIMULATION` veya `httpx.MockTransport` ile yürütülmüştür.

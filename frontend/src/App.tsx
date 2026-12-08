@@ -11,6 +11,8 @@ import { CRMPage } from "./modules/crm/CRMPage";
 import { DashboardPage } from "./modules/dashboard/DashboardPage";
 import { DataManagementPage } from "./modules/data_management/DataManagementPage";
 import { EvaluationsPage } from "./modules/evaluations/EvaluationsPage";
+import { IntegrationsHubPage } from "./modules/integrations/IntegrationsHubPage";
+import { MarketplacePage } from "./modules/marketplace/MarketplacePage";
 import { MCPGatewayPage } from "./modules/mcp_gateway/MCPGatewayPage";
 import { OperationsPage } from "./modules/operations/OperationsPage";
 import { PromptStudioPage } from "./modules/prompts/PromptStudioPage";
@@ -18,6 +20,7 @@ import { KnowledgePage } from "./modules/rag/KnowledgePage";
 import { ReportsPage } from "./modules/reports/ReportsPage";
 import { SettingsPage } from "./modules/settings/SettingsPage";
 import { VaultPage } from "./modules/vault/VaultPage";
+import { WorkflowsPage } from "./modules/workflows/WorkflowsPage";
 import { WorkspacesPage } from "./modules/workspaces/WorkspacesPage";
 
 export function App() {
@@ -48,6 +51,9 @@ export function App() {
             <Route path="prompts" element={<PromptStudioPage />} />
             <Route path="evaluations" element={<EvaluationsPage />} />
             <Route path="mcp" element={<MCPGatewayPage />} />
+            <Route path="workflows" element={<WorkflowsPage />} />
+            <Route path="integrations" element={<IntegrationsHubPage />} />
+            <Route path="marketplace" element={<MarketplacePage />} />
             <Route path="workspaces" element={<WorkspacesPage />} />
             <Route path="vault" element={<VaultPage />} />
             <Route path="audit" element={<AuditPage />} />

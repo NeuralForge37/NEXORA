@@ -37,3 +37,13 @@ NEXORA'daki her harici entegrasyon ortak sözleşmeye uyar:
 ## 4. Integration Master Prompt Kuralı
 
 > **KATI KURAL:** `prompts/integration-master/<servis>.md` dosyaları, ilgili entegrasyon **gerçekten kurulup yapılandırılmadan ve doğrulama testleri geçmeden** nihai olarak oluşturulmaz. Kurulum sonrası şu 11 bölümü içerir: Kurulum, Hesap Gereksinimleri, İzinler, Kimlik Doğrulama, API Yapısı, Veri Şemaları, Bağlantı, Güvenlik, Test, Sorun Giderme, Dağıtım.
+
+
+---
+
+## Aşama 6 Uygulanan Adaptör ve Entegrasyon Sınırları
+
+- **n8n:** Harici motor olarak konumlanır; Sustainable Use License (SUL) gereği editör gömülmez. `SIMULATION` ve `LOCAL`/`SANDBOX`/`LIVE` adaptör arayüzü uygulanmıştır.
+- **Make:** Resmi `Authorization: Token` / Custom Webhook tetiklemesi desteklenir; senaryo listeleme/asenkron durum sorgulama `PENDING` olarak işaretlidir.
+- **Zapier:** Yalnızca yetkili Catch Hook webhook tetiklemesi desteklenir; genel Zap listeleme/durum API'si olmadığı açıkça belgelenir.
+- **Satıcıya Özel Entegrasyonlar:** Salesforce, HubSpot, Microsoft 365, Google Workspace, Slack ve WhatsApp Cloud API genel REST bağlayıcısı üzerinden "tamamlandı" olarak gösterilmez; Aşama 7+ için `PLANNED` durumundadır.

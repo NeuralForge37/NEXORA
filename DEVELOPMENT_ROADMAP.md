@@ -83,3 +83,11 @@ Her aşama, giriş ve çıkış kabul kriterleri doğrulanmadan bir sonraki aşa
 
 - Modül 9 (MCP Gateway, İstemci Keşfi, 6-Kademeli Risk Politika Motoru, Bağlı Tek Kullanımlık Onaylar, Agent Engine Entegrasyonu ve `LOCAL_ONLY` NEXORA Dışa Açık MCP Sunucusu) resmi `mcp==2.3.0` SDK'sı ile tamamlandı ve 43/43 backend + 11/11 frontend testiyle doğrulandı.
 - **Sonraki Aşama:** Aşama 6 — Workflow Automation Integrations (Modül 10 & 13 & 27).
+
+
+---
+
+## Aşama 6 Tamamlanma Notu (2026-12-08)
+
+- Modül 10 (Workflow Automation Center), Modül 13 (API & Signed Webhook Hub + Idempotency) ve Modül 27 (Integration Marketplace & n8n/Make/Zapier Adaptörleri) tamamlandı; 50/50 backend ve 14/14 frontend testiyle doğrulandı.
+- **Sonraki Aşama:** Aşama 7 — Communication Integrations (Modül 11: WhatsApp Business Hub, Modül 12: Voice AI, Modül 20: Notification Center).

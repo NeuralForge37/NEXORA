@@ -79,6 +79,16 @@ def test_alembic_upgrade_downgrade_roundtrip(tmp_path: pathlib.Path) -> None:
         "mcp_approval_requests",
         "mcp_executions",
         "mcp_exposure_policies",
+        "automation_workflows",
+        "automation_workflow_versions",
+        "automation_workflow_runs",
+        "automation_workflow_step_runs",
+        "automation_workflow_approvals",
+        "api_connectors",
+        "webhook_endpoints",
+        "webhook_deliveries",
+        "idempotency_records",
+        "automation_provider_connections",
         "alembic_version",
     }
     assert expected.issubset(tables)

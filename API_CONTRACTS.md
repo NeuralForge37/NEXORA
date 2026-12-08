@@ -110,3 +110,12 @@ Liste uç noktalarında `meta.pagination` (`page`, `page_size`, `total_items`, `
 - **Araç & Politika Yönetimi:** `GET /mcp/tools`, `PATCH /mcp/tools/{tool_id}/policy`, `POST /mcp/tools/{tool_id}/execute`.
 - **Bağlı Onaylar & Geçmiş:** `GET /mcp/approvals`, `POST /mcp/approvals/{approval_id}/decide`, `GET /mcp/executions`.
 - **Dışa Açık MCP Sunucusu (`LOCAL_ONLY`):** `GET /mcp/exposures`, `PUT /mcp/exposures/{capability_key}`.
+
+
+---
+
+## Aşama 6 Workflow, API/Webhook Hub & Marketplace Endpointleri (`/api/v1`)
+
+- **Workflow Automation (`/api/v1/workflows`):** `GET /actions/catalog`, `GET/POST /workflows`, `GET /workflows/{id}`, `POST /workflows/{id}/versions`, `PATCH /workflows/{id}/versions/{v}`, `GET /workflows/{id}/versions/{v}/validate`, `POST /workflows/{id}/versions/{v}/publish`, `POST /workflows/{id}/disable`, `POST /workflows/{id}/execute`, `GET /workflows/runs`, `POST /workflows/runs/{run_id}/cancel`, `GET /workflows/approvals`, `POST /workflows/approvals/{id}/decide`.
+- **API & Webhook Hub (`/api/v1/integrations`):** `GET/POST /connectors`, `POST /connectors/{id}/disable`, `POST /connectors/{id}/execute`, `GET/POST /webhooks`, `GET /webhooks/deliveries`, `POST /webhooks/{id}/dispatch`, `POST /webhooks/in/{webhook_id}` (HMAC-SHA256 + `Idempotency-Key`).
+- **Marketplace & Providers (`/api/v1/marketplace`):** `GET /catalog`, `GET/POST /providers`, `POST /providers/{id}/approve`, `POST /providers/{id}/disable`, `POST /providers/{id}/health`, `POST /providers/{id}/trigger`.
