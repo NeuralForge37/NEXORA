@@ -1,0 +1,73 @@
+"""Alembic upgrade/downgrade round-trip migration test on an isolated temp SQLite DB."""
+
+from __future__ import annotations
+
+import os
+import pathlib
+import subprocess
+import sys
+
+import pytest
+from sqlalchemy import create_engine, inspect
+
+
+@pytest.mark.simulation
+def test_alembic_upgrade_downgrade_roundtrip(tmp_path: pathlib.Path) -> None:
+    backend_dir = pathlib.Path(__file__).resolve().parents[1]
+    db_file = tmp_path / "alembic_roundtrip.db"
+    async_url = f"sqlite+aiosqlite:///{db_file.as_posix()}"
+    sync_url = f"sqlite:///{db_file.as_posix()}"
+
+    env = os.environ.copy()
+    env["DATABASE_URL"] = async_url
+    alembic_exe = pathlib.Path(sys.executable).with_name("alembic.exe")
+    cmd_prefix = [str(alembic_exe)] if alembic_exe.exists() else [sys.executable, "-m", "alembic"]
+
+    up = subprocess.run(
+        [*cmd_prefix, "upgrade", "head"],
+        cwd=str(backend_dir),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert up.returncode == 0, up.stderr + up.stdout
+
+    sync_engine = create_engine(sync_url)
+    tables = set(inspect(sync_engine).get_table_names())
+    sync_engine.dispose()
+    expected = {
+        "organizations",
+        "users",
+        "organization_memberships",
+        "refresh_tokens",
+        "workspaces",
+        "workspace_members",
+        "workspace_activities",
+        "vault_secrets",
+        "vault_secret_values",
+        "secret_access_logs",
+        "audit_logs",
+        "alembic_version",
+    }
+    assert expected.issubset(tables)
+
+    down = subprocess.run(
+        [*cmd_prefix, "downgrade", "base"],
+        cwd=str(backend_dir),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert down.returncode == 0, down.stderr + down.stdout
+
+    re_up = subprocess.run(
+        [*cmd_prefix, "upgrade", "head"],
+        cwd=str(backend_dir),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert re_up.returncode == 0, re_up.stderr + re_up.stdout

@@ -1,0 +1,82 @@
+"""Validated environment configuration for NEXORA."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables and `.env`."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    app_name: str = "NEXORA"
+    app_version: str = "0.2.0-stage2"
+    app_env: Literal["development", "test", "staging", "production"] = "development"
+    app_debug: bool = False
+    default_execution_mode: Literal["SIMULATION", "SANDBOX", "LIVE"] = "SIMULATION"
+
+    log_level: str = "INFO"
+    log_format: Literal["json", "text"] = "json"
+
+    backend_host: str = "127.0.0.1"
+    backend_port: int = 8000
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+
+    database_backend: Literal["sqlite_dev_fallback", "postgresql_pgvector"] = "sqlite_dev_fallback"
+    database_url: str = "sqlite+aiosqlite:///./data/nexora_dev.db"
+
+    jwt_secret_key: str = "CHANGE_ME_MIN_32_CHARS_RANDOM_SECRET"
+    jwt_algorithm: str = "HS256"
+    jwt_access_token_expire_minutes: int = Field(default=15, ge=1, le=120)
+    jwt_refresh_token_expire_days: int = Field(default=7, ge=1, le=90)
+
+    # 32-byte (256-bit) base64url or hex key for AES-256-GCM Secrets Vault
+    vault_master_key: str = "CHANGE_ME_FERNET_32BYTE_BASE64_KEY"
+    vault_key_version: str = "v1"
+
+    # Lightweight in-memory rate limiter (single-process local dev ONLY; see docs/deployment)
+    rate_limit_enabled: bool = True
+    auth_rate_limit_max_requests: int = Field(default=20, ge=1, le=1000)
+    auth_rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _parse_cors_origins(cls, value: object) -> list[str]:
+        if isinstance(value, str):
+            return [item.strip() for item in value.split(",") if item.strip()]
+        if isinstance(value, list):
+            return [str(item).strip() for item in value if str(item).strip()]
+        return ["http://localhost:5173"]
+
+    @model_validator(mode="after")
+    def _validate_security_posture(self) -> Settings:
+        if self.app_env in ("production", "staging"):
+            if (
+                not self.jwt_secret_key
+                or self.jwt_secret_key.startswith("CHANGE_ME")
+                or len(self.jwt_secret_key) < 32
+            ):
+                raise ValueError(
+                    "JWT_SECRET_KEY must be at least 32 random characters in staging/production."
+                )
+            if not self.vault_master_key or self.vault_master_key.startswith("CHANGE_ME"):
+                raise ValueError(
+                    "VAULT_MASTER_KEY must be an explicit 32-byte key in staging/production."
+                )
+        return self
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return cached application settings."""
+    return Settings()

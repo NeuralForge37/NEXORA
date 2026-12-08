@@ -1,0 +1,221 @@
+"""Centralized RBAC definitions and FastAPI tenant-context dependencies."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Annotated
+
+from fastapi import Depends, Header, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.database import DatabaseManager, get_db_session
+from app.core.exceptions import ForbiddenError, UnauthorizedError
+from app.core.logging import request_id_ctx
+from app.core.security import decode_access_token
+
+
+class RoleName(StrEnum):
+    """Canonical platform roles defined centrally."""
+
+    SUPER_ADMIN = "SUPER_ADMIN"
+    TENANT_ADMIN = "TENANT_ADMIN"
+    OPS_MANAGER = "OPS_MANAGER"
+    AI_ENGINEER = "AI_ENGINEER"
+    AGENT_OPERATOR = "AGENT_OPERATOR"
+    AUDITOR = "AUDITOR"
+    VIEWER = "VIEWER"
+
+
+class Permission(StrEnum):
+    """Fine-grained resource:action permissions."""
+
+    ORG_READ = "org:read"
+    ORG_MANAGE = "org:manage"
+    USERS_READ = "users:read"
+    USERS_MANAGE = "users:manage"
+    RBAC_READ = "rbac:read"
+    RBAC_MANAGE = "rbac:manage"
+    WORKSPACES_READ = "workspaces:read"
+    WORKSPACES_WRITE = "workspaces:write"
+    WORKSPACES_MANAGE = "workspaces:manage"
+    VAULT_READ_META = "vault:read_meta"
+    VAULT_MANAGE = "vault:manage"
+    AUDIT_READ = "audit:read"
+    AUDIT_VERIFY = "audit:verify"
+    SYSTEM_READ = "system:read"
+    SYSTEM_ADMIN = "system:admin"
+    CAPABILITIES_READ = "capabilities:read"
+
+
+ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
+    RoleName.SUPER_ADMIN: frozenset(Permission),
+    RoleName.TENANT_ADMIN: frozenset(Permission),
+    RoleName.OPS_MANAGER: frozenset(
+        {
+            Permission.ORG_READ,
+            Permission.USERS_READ,
+            Permission.WORKSPACES_READ,
+            Permission.WORKSPACES_WRITE,
+            Permission.WORKSPACES_MANAGE,
+            Permission.VAULT_READ_META,
+            Permission.AUDIT_READ,
+            Permission.CAPABILITIES_READ,
+        }
+    ),
+    RoleName.AI_ENGINEER: frozenset(
+        {
+            Permission.ORG_READ,
+            Permission.WORKSPACES_READ,
+            Permission.WORKSPACES_WRITE,
+            Permission.VAULT_READ_META,
+            Permission.CAPABILITIES_READ,
+        }
+    ),
+    RoleName.AGENT_OPERATOR: frozenset(
+        {
+            Permission.ORG_READ,
+            Permission.WORKSPACES_READ,
+            Permission.CAPABILITIES_READ,
+        }
+    ),
+    RoleName.AUDITOR: frozenset(
+        {
+            Permission.ORG_READ,
+            Permission.USERS_READ,
+            Permission.RBAC_READ,
+            Permission.WORKSPACES_READ,
+            Permission.VAULT_READ_META,
+            Permission.AUDIT_READ,
+            Permission.AUDIT_VERIFY,
+            Permission.SYSTEM_READ,
+            Permission.CAPABILITIES_READ,
+        }
+    ),
+    RoleName.VIEWER: frozenset(
+        {
+            Permission.ORG_READ,
+            Permission.WORKSPACES_READ,
+            Permission.CAPABILITIES_READ,
+        }
+    ),
+}
+
+
+def get_permissions_for_role(role: RoleName | str) -> frozenset[Permission]:
+    """Resolve permissions for a role centrally."""
+    role_enum = role if isinstance(role, RoleName) else RoleName(role)
+    return ROLE_PERMISSIONS[role_enum]
+
+
+@dataclass(frozen=True)
+class AuthContext:
+    """Verified caller identity, active organization, role, and permissions."""
+
+    user_id: str
+    email: str
+    full_name: str
+    organization_id: str
+    organization_name: str
+    role: RoleName
+    permissions: frozenset[Permission]
+    request_id: str
+    is_super_admin: bool = False
+
+    def has(self, permission: Permission) -> bool:
+        return permission in self.permissions
+
+
+_bearer_scheme = HTTPBearer(auto_error=False)
+
+
+async def get_db(request: Request):
+    """FastAPI dependency yielding an async DB session from app.state."""
+    db_manager: DatabaseManager = request.app.state.db_manager
+    async for session in get_db_session(db_manager):
+        yield session
+
+
+async def get_current_context(
+    request: Request,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    x_organization_id: Annotated[str | None, Header(alias="X-Organization-ID")] = None,
+) -> AuthContext:
+    """Authenticate Bearer JWT and resolve verified active organization context."""
+    from app.modules.auth.models import (
+        MembershipStatus,
+        Organization,
+        OrganizationMembership,
+        OrganizationStatus,
+        User,
+        UserStatus,
+    )
+
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise UnauthorizedError("Missing Bearer authentication token.")
+
+    settings = request.app.state.settings
+    payload = decode_access_token(
+        credentials.credentials,
+        secret_key=settings.jwt_secret_key,
+        algorithm=settings.jwt_algorithm,
+    )
+    user_id = str(payload["sub"])
+    token_org_id = str(payload["org_id"])
+    target_org_id = x_organization_id.strip() if x_organization_id else token_org_id
+
+    user = await db.get(User, user_id)
+    if user is None or user.status != UserStatus.ACTIVE.value:
+        raise UnauthorizedError("User account is inactive or no longer exists.")
+
+    stmt = (
+        select(OrganizationMembership, Organization)
+        .join(Organization, Organization.id == OrganizationMembership.organization_id)
+        .where(
+            OrganizationMembership.user_id == user.id,
+            OrganizationMembership.organization_id == target_org_id,
+        )
+    )
+    row = (await db.execute(stmt)).first()
+    if row is None:
+        raise ForbiddenError("Active organization membership was not found for this user.")
+
+    membership, organization = row
+    if membership.status != MembershipStatus.ACTIVE.value:
+        raise ForbiddenError("Organization membership is disabled.")
+    if organization.status != OrganizationStatus.ACTIVE.value:
+        raise ForbiddenError("Organization is suspended.")
+
+    role = RoleName(membership.role)
+    permissions = get_permissions_for_role(role)
+    req_id = getattr(request.state, "request_id", request_id_ctx.get())
+
+    return AuthContext(
+        user_id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        organization_id=organization.id,
+        organization_name=organization.name,
+        role=role,
+        permissions=permissions,
+        request_id=req_id,
+        is_super_admin=user.is_super_admin,
+    )
+
+
+def require_permission(permission: Permission):
+    """FastAPI dependency enforcing a specific centralized RBAC permission."""
+
+    async def _guard(
+        ctx: Annotated[AuthContext, Depends(get_current_context)],
+    ) -> AuthContext:
+        if not ctx.has(permission):
+            raise ForbiddenError(
+                f"Role '{ctx.role.value}' does not hold required permission '{permission.value}'."
+            )
+        return ctx
+
+    return _guard

@@ -1,0 +1,92 @@
+name: NEXORA CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-sqlite-checks:
+    name: Backend Lint, Typecheck, Security & SQLite Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: uv sync --python 3.12 --extra dev
+      - name: Ruff lint
+        run: uv run ruff check app tests
+      - name: Mypy type check
+        run: uv run mypy app
+      - name: Bandit security scan
+        run: uv run bandit -r app -q
+      - name: Run pytest suite (SQLite isolated)
+        run: uv run pytest tests -v
+
+  backend-postgres-migration-ci:
+    name: PostgreSQL 16 + pgvector Migration Verification
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: nexora_ci
+          POSTGRES_PASSWORD: nexora_ci_password
+          POSTGRES_DB: nexora_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_BACKEND: postgresql_pgvector
+      DATABASE_URL: postgresql+psycopg://nexora_ci:nexora_ci_password@localhost:5432/nexora_ci
+      APP_ENV: test
+      JWT_SECRET_KEY: ci-only-random-jwt-secret-key-at-least-32-chars
+      VAULT_MASTER_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: uv sync --python 3.12 --extra dev
+      - name: Run Alembic upgrade head against PostgreSQL 16
+        run: uv run alembic upgrade head
+      - name: Run backend tests against PostgreSQL 16
+        run: uv run pytest tests -v -k "not alembic"
+
+  frontend-checks:
+    name: Frontend Typecheck, Lint, Test & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: TypeScript type check
+        run: npx tsc --noEmit
+      - name: ESLint check
+        run: npm run lint
+      - name: Vitest unit tests
+        run: npm run test
+      - name: Vite production build
+        run: npm run build

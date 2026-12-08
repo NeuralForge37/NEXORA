@@ -1,0 +1,78 @@
+"""FastAPI application factory and lifespan management for NEXORA."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.config import Settings, get_settings
+from app.core.database import DatabaseManager
+from app.core.exceptions import register_exception_handlers
+from app.core.logging import configure_logging
+from app.core.middleware import RequestContextMiddleware
+from app.core.rate_limit import InMemorySlidingWindowLimiter
+from app.core.security import AES256GCMEnvelopeCipher
+from app.modules.audit.router import router as audit_router
+from app.modules.auth.router import auth_router, org_router, rbac_router
+from app.modules.system.router import system_router
+from app.modules.vault.router import router as vault_router
+from app.modules.workspaces.router import router as workspaces_router
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Create and configure the NEXORA Modular Monolith FastAPI application."""
+    resolved_settings = settings or get_settings()
+    configure_logging(level=resolved_settings.log_level, log_format=resolved_settings.log_format)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        db_manager = DatabaseManager(resolved_settings.database_url)
+        vault_cipher = AES256GCMEnvelopeCipher.from_config(
+            resolved_settings.vault_master_key,
+            app_env=resolved_settings.app_env,
+            key_version=resolved_settings.vault_key_version,
+        )
+        app.state.settings = resolved_settings
+        app.state.db_manager = db_manager
+        app.state.vault_cipher = vault_cipher
+        app.state.rate_limiter = InMemorySlidingWindowLimiter()
+        try:
+            yield
+        finally:
+            await db_manager.dispose()
+
+    app = FastAPI(
+        title="NEXORA API",
+        version=resolved_settings.app_version,
+        description="AI Business Automation & Agent Operations Platform (Modular Monolith)",
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(RequestContextMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=resolved_settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Organization-ID", "X-Request-ID"],
+    )
+
+    register_exception_handlers(app)
+
+    api_v1 = APIRouter(prefix="/api/v1")
+    api_v1.include_router(system_router)
+    api_v1.include_router(auth_router)
+    api_v1.include_router(org_router)
+    api_v1.include_router(rbac_router)
+    api_v1.include_router(workspaces_router)
+    api_v1.include_router(vault_router)
+    api_v1.include_router(audit_router)
+    app.include_router(api_v1)
+
+    return app
+
+
+app = create_app()
