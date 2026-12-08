@@ -4,6 +4,13 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) ve [Semantic V
 
 ---
 
+## [0.12.0-stage12] - 2026-12-08
+
+### Final Acceptance & Controlled Local Release (Aşama 12)
+- **Sürüm Hizalama:** `backend/app/core/config.py` içindeki `app_version` değeri `0.12.0-stage12` olarak güncellendi.
+- **Tam Kabul Doğrulaması:** 71/71 backend pytest (Aşama 2–11 + Alembic `0001`–`0008`), 28/28 frontend Vitest, `ruff`, `mypy` (168 dosya), `bandit`, `tsc`, `eslint`, `vite build`, izole geçici SQLite migrasyon + gerçek Uvicorn HTTP `/api/v1/health/live` & `/health/ready` (`200 OK`), `nexora-reliability-lab run --suite all` (`exit 0`), CI YAML ve sır taraması geçildi.
+- **Sürüm Belgeleri:** `README.md`, `DEVELOPMENT_ROADMAP.md` ve `CHANGELOG.md` dürüst sınırlamalar (SQLite yerel çalışma zamanı, CI PostgreSQL kapsamı, `NOT_TESTED` harici canlı sağlayıcılar ve proje sahibine bırakılan `LICENSE` seçimi) ile güncellendi.
+
 ## [0.11.0-stage11] - 2026-12-08
 
 ### Added & Updated (Aşama 11 — Documentation & Reusable Integration Library)

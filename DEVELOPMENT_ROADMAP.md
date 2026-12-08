@@ -135,3 +135,13 @@ Her aşama, giriş ve çıkış kabul kriterleri doğrulanmadan bir sonraki aşa
 
 - **Tamamlanan Kapsam:** Mevcut güvenlik, dayanıklılık, idempotency, SSRF-güvenli HTTP, HMAC webhook doğrulama ve redaksiyon bileşenlerini kopyalamadan tek arayüzde birleştiren Yeniden Kullanılabilir Entegrasyon SDK'sı (`backend/app/modules/integrations/sdk.py` + `test_integration_sdk.py`), 8 desteklenen entegrasyonun dürüst mod/izin/sınır kılavuzu (`docs/integrations/INTEGRATION_GUIDES.md` + `docs/integrations/README.md`), geliştirici başlangıç ve sorun giderme rehberi (`docs/user-guide/DEVELOPER_GUIDE.md`), `config.py` ile %100 hizalı `.env.example` ve güncellenmiş belge dizinleri tamamlandı.
 - **Sonraki Aşama:** Aşama 12 — Final Acceptance & Release.
+
+
+---
+
+## Aşama 12 Nihai Kabul Notu (2026-12-08)
+
+- **Durum:** **ACCEPTED WITH LIMITATIONS** (`0.12.0-stage12`, yerel `main` dalı, `git push` yapılmadı).
+- **Nihai Doğrulama Kanıtları:** **71/71** backend pytest (Aşama 2–11 + Alembic `0001`–`0008` round-trip, 537.05s, SQLite `SIMULATION`), **28/28** frontend Vitest (9 dosya, `jsdom` DOM kullanıcı yolculukları dahil), `ruff` (0 hata), `mypy` (168 dosya, 0 hata), `bandit` (0 bulgu), `tsc --noEmit`, `eslint`, `vite build` (`484.26 kB`), izole geçici SQLite `alembic upgrade head` + gerçek Uvicorn HTTP `GET /api/v1/health/live` & `/health/ready` (`200 OK`), `nexora-reliability-lab run --suite all` (`exit 0`), CI YAML ve 0 gerçek sır sızıntısı taraması.
+- **Dürüst Sınırlar:** PostgreSQL 16 + `pgvector` yerel çalışma zamanı ile canlı harici sağlayıcılar (Gemini API, Meta WhatsApp Cloud, canlı telefon/STT/TTS, uzak MCP, canlı n8n/Make/Zapier) yerelde `NOT_TESTED` olarak açıkça sınıflandırılmıştır; depo lisansı proje sahibinin kararına bırakılmıştır.
+- **Kapanış:** Planlanan tüm 12 aşama tamamlandı.

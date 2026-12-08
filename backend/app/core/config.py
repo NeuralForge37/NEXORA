@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "NEXORA"
-    app_version: str = "0.2.0-stage2"
+    app_version: str = "0.12.0-stage12"
     app_env: Literal["development", "test", "staging", "production"] = "development"
     app_debug: bool = False
     default_execution_mode: Literal["SIMULATION", "SANDBOX", "LIVE"] = "SIMULATION"
