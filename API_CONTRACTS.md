@@ -89,3 +89,14 @@ Liste uç noktalarında `meta.pagination` (`page`, `page_size`, `total_items`, `
 
 - FastAPI otomatik **OpenAPI 3.1** şeması (`/openapi.json`) tek doğruluk kaynağıdır.
 - Aşama 2'den itibaren her yeni endpoint grubu eklendiğinde `postman/` altındaki Postman koleksiyonu ve ortam dosyaları güncellenir; API Contract testleri şemayla uyumu doğrular.
+
+
+---
+
+## Aşama 4 AI Core API Endpointleri (`/api/v1`)
+
+- **AI Agent Engine & Multi-Agent (`/api/v1/agents`):** `GET /tools/catalog`, `GET/POST /agents`, `GET /agents/{id}`, `POST /agents/{id}/run`, `GET /agents/executions`, `POST /agents/multi-run`, `GET /agents/multi-runs`.
+- **RAG Knowledge System (`/api/v1/rag`):** `GET/POST /rag/documents`, `GET/DELETE /rag/documents/{id}`, `POST /rag/documents/{id}/reindex`, `POST /rag/query`, `POST /rag/answer`.
+- **Prompt Engineering Studio (`/api/v1/prompts`):** `GET/POST /prompts`, `GET /prompts/{id}`, `POST /prompts/{id}/versions`, `PATCH /prompts/{id}/versions/{v}`, `POST /prompts/{id}/versions/{v}/publish`, `POST /prompts/{id}/render`, `GET /prompts/{id}/compare`, `POST /prompts/{id}/test`.
+- **AI Evaluation & Testing (`/api/v1/evals`):** `GET/POST /evals/datasets`, `POST /evals/datasets/{id}/cases`, `GET/POST /evals/runs`, `GET /evals/runs/{id}`, `GET /evals/compare`.
+- **Hata & Dürüstlük Sözleşmesi:** Eksik `GEMINI_API_KEY` ile `gemini` çağrısı `HTTP 422` (`ProviderConfigurationError`) döner; asla sessizce `simulation` moduna düşmez.

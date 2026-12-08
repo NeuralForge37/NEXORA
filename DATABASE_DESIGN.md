@@ -83,3 +83,14 @@ erDiagram
 - Yıkıcı değişiklikler (sütun silme/yeniden adlandırma) doğrudan uygulanmaz; önce geriye dönük uyumlu geçiş planlanır.
 - Her migration dosyasının hem `upgrade()` hem `downgrade()` yolu test edilir.
 - Çekirdek roller (`SUPER_ADMIN` vb.) ve yerleşik marketplace kataloğu idempotent seed mekanizmasıyla yüklenir.
+
+
+---
+
+## Aşama 4 Eklenen Tablolar (`0003_stage4_ai_core`)
+
+- **Modül 5 (AI Agent Engine & Multi-Agent):** `ai_agents`, `agent_executions`, `agent_execution_steps`, `multi_agent_runs`.
+- **Modül 6 (RAG Knowledge System):** `rag_documents`, `rag_document_chunks`, `rag_query_logs`.
+- **Modül 7 (Prompt Engineering Studio):** `prompt_templates`, `prompt_versions`.
+- **Modül 8 (AI Evaluation & Testing):** `eval_datasets`, `eval_cases`, `eval_runs`, `eval_case_results`.
+- **İzolasyon ve Bütünlük:** Tüm tablolar `organization_id` (ve uygun yerlerde `workspace_id`) ile indekslenmiş olup `upgrade head -> downgrade base -> upgrade head` döngüsü yerel SQLite üzerinde doğrulanmıştır. PostgreSQL 16 + `pgvector` çalışma zamanı doğrulaması CI/PostgreSQL ortamında yapılır.

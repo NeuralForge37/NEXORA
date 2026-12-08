@@ -43,7 +43,7 @@ export function CapabilitiesPage() {
         <div>
           <h1>Business Capability Catalog</h1>
           <p className="page-subtitle">
-            Operational business tools are marked LIVE; upcoming AI and external channel integrations remain transparently marked SIMULATION.
+            Operational business capabilities are marked LIVE; Stage 4 AI capabilities run offline in SIMULATION by default (with optional explicit Gemini configuration) and Stage 7 external channels remain clearly marked as planned.
           </p>
         </div>
       </div>
@@ -99,11 +99,14 @@ export function CapabilitiesPage() {
                   </div>
                 )}
 
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {cap.route_path && displayMode === "LIVE" && (
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  {cap.route_path && cap.status === "ACTIVE" && (
                     <Link to={cap.route_path} className="btn btn-primary">
                       Open Capability
                     </Link>
+                  )}
+                  {cap.works_offline && (
+                    <span className="badge badge-neutral">Works Offline</span>
                   )}
                   <button type="button" className="btn" onClick={() => toggleTech(cap.key)}>
                     {techOpen ? "Hide technical details" : "Technical details"}

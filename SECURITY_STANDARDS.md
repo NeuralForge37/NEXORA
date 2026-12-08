@@ -37,3 +37,13 @@ Güvenlik NEXORA'ya sonradan yamalanan bir eklenti değil, tüm 27 modülün tas
 | `MEDIUM` | CRM notu ekleme, görev taslağı oluşturma, Gmail taslağı kaydetme | Şema doğrulama + Tenant filtresi | Politika/Ajan ayarına bağlı | Zorunlu |
 | `HIGH` | Müşteriye WhatsApp/E-posta gönderimi, n8n/Make dış tetikleme, CRM kayıt güncelleme | Şema + SSRF + alıcı kontrolü | **Zorunlu** (`APPROVAL_REQUIRED`) | Zorunlu + Karar Kaydı |
 | `CRITICAL` | Toplu veri silme/dışa aktarma, Vault sırrı değiştirme, RBAC rol yetkisi verme | Yalnızca üst yetkili + çift doğrulama | **Zorunlu + Süre Sınırı (TTL)** | Zorunlu + Yüksek Öncelikli Uyarı |
+
+
+---
+
+## Aşama 4 Uygulanan AI Güvenlik Kontrolleri
+
+- **Araç Kayıt Güvenliği:** Rastgele shell, Python `eval`/`exec`, sınırsız dosya sistemi veya sınırsız HTTP aracı yasaktır; tüm araçlar `AgentToolExecutor` üzerinde Pydantic şeması, boyut limiti, zaman aşımı ve RBAC ile denetlenir.
+- **İnsan Onayı Kapıları:** `ops_create_followup_task` gibi yazma etkili araçlar ve yıkıcı/üretim/dış mesajlaşma içeren çoklu ajan talepleri otomatik olarak `BLOCKED_APPROVAL_REQUIRED` ile durdurulur ve Audit Trail'e yazılır.
+- **Prompt & RAG Güvenliği:** Prompt şablonlarında API anahtarı (`AIza`, `sk-`, `PRIVATE KEY`) ve kod etiketleri (`{% ... %}`) reddedilir; RAG parçaları `<UNTRUSTED_RETRIEVED_DOCUMENT>` etiketleriyle karantinaya alınır ve SQL sorgusu düzeyinde `organization_id`/`workspace_id` ile izole edilir.
+- **Çıktı ve Günlük Koruması:** Ajan yürütme adımları ve girdileri kaydedilmeden önce gizli anahtar kalıplarına karşı maskelenir.

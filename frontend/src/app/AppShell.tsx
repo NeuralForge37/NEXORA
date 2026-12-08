@@ -1,9 +1,13 @@
 import {
   BarChart3,
+  BookOpen,
+  Bot,
   Boxes,
   Briefcase,
   CheckSquare,
   Database,
+  FileCode2,
+  FlaskConical,
   FolderKanban,
   KeyRound,
   LayoutDashboard,
@@ -73,6 +77,34 @@ export function AppShell() {
             <NavLink to="/reports" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
               <BarChart3 size={17} />
               <span>Reports</span>
+            </NavLink>
+          )}
+
+          {hasPermission("agents:read") && (
+            <NavLink to="/agents" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <Bot size={17} />
+              <span>AI Agents</span>
+            </NavLink>
+          )}
+
+          {hasPermission("rag:read") && (
+            <NavLink to="/knowledge" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <BookOpen size={17} />
+              <span>Knowledge (RAG)</span>
+            </NavLink>
+          )}
+
+          {hasPermission("prompts:read") && (
+            <NavLink to="/prompts" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <FileCode2 size={17} />
+              <span>Prompt Studio</span>
+            </NavLink>
+          )}
+
+          {hasPermission("evals:read") && (
+            <NavLink to="/evaluations" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <FlaskConical size={17} />
+              <span>AI Evaluations</span>
             </NavLink>
           )}
 

@@ -4,6 +4,17 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) ve [Semantic V
 
 ---
 
+## [0.4.0-stage4] - 2026-12-08
+
+### Added (Aşama 4 — AI Core, Agent Engine & Knowledge Intelligence)
+- **Modül 5 — AI Agent Engine & İş Akışı 5 (Multi-Agent Operations):** Sağlayıcıdan bağımsız `LLMProvider` arayüzü, çevrimdışı deterministik `SimulationLLMProvider`, resmi `google-genai` SDK tabanlı `GeminiLLMProvider` (sessiz fallback yok, eksik `GEMINI_API_KEY` için `HTTP 422`), Pydantic yapısal çıktı doğrulaması, izin kontrollü `AgentToolExecutor` (`crm_search_companies`, `ops_list_tasks`, `rag_search_knowledge`, insan onayı kapılı `ops_create_followup_task`), `max_rounds`/`max_tool_calls`/timeout sınırları, kontrollü Koordinatör→Uzman çoklu ajan delegasyonu ve yıkıcı işlem bloklaması (`BLOCKED_APPROVAL_REQUIRED`).
+- **Modül 6 — RAG Knowledge System & İş Akışı 3 (Document Intelligence):** Metin/ikili/boyut doğrulaması, sınırlı chunking, takılabilir `EmbeddingProvider` (`DeterministicHashEmbeddingProvider` + opsiyonel `GeminiEmbeddingProvider`), SQL düzeyinde tenant + workspace izole `SQLiteVectorStore` ve PostgreSQL/CI için `PgVectorStore` adaptörü, metadata filtreleme, `<UNTRUSTED_RETRIEVED_DOCUMENT>` prompt-injection karantina sınırları, dürüst `NO_RELEVANT_RESULTS` yanıtı, yeniden indeksleme ve silme yaşam döngüsü.
+- **Modül 7 — Prompt Engineering Studio:** Sürümlü prompt şablonları (`DRAFT`/`PUBLISHED`/`ARCHIVED`), yayınlanan sürümlerin değişmezliği (`409 Conflict`), prompt içinde API anahtarı ve kod çalıştırma etiketi engellemesi, güvenli yalnızca-veri `{{degisken}}` şema doğrulaması ve render, `unified_diff` sürüm karşılaştırması ve kontrollü test koşusu.
+- **Modül 8 — AI Evaluation & Testing:** Değerlendirme veri setleri, test senaryoları, çevrimdışı tekrarlanabilir değerlendirme koşuları (anahtar kelime, yapısal JSON, araç çağrısı, kaynak atfı, prompt-injection güvenliği), sürüm regresyon karşılaştırması ve dürüst `SIMULATION_BASED` / `REAL_PROVIDER` etiketlemesi.
+- **Alembic Migrasyonu:** `0003_stage4_ai_core` (13 yeni Aşama 4 tablosu; `upgrade head` → `downgrade base` → `upgrade head` SQLite üzerinde doğrulandı).
+- **Frontend & Capability Catalog:** `/agents`, `/knowledge`, `/prompts`, `/evaluations` React + TypeScript ekranları, RBAC navigasyonu ve dürüst `SIMULATION` / `works_offline` Capability Catalog kayıtları.
+- **Prompt Library & Kullanıcı Kılavuzu:** `docs/prompt-library/PROMPT-007`..`PROMPT-012` ve `docs/user-guide/STAGE4_AI_CORE_GUIDE.md` eklendi.
+
 ## [0.3.0-stage3] - 2026-12-08
 
 ### Added (Aşama 3 — Business Management & Operational Intelligence)

@@ -13,11 +13,15 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.core.config import get_settings
 from app.core.database import Base, _ensure_sqlite_parent_dir
+from app.modules.agents import models as _agent_models  # noqa: F401
 from app.modules.audit import models as _audit_models  # noqa: F401
 from app.modules.auth import models as _auth_models  # noqa: F401
 from app.modules.crm import models as _crm_models  # noqa: F401
 from app.modules.data_management import models as _data_models  # noqa: F401
+from app.modules.evaluations import models as _eval_models  # noqa: F401
 from app.modules.operations import models as _ops_models  # noqa: F401
+from app.modules.prompts import models as _prompt_models  # noqa: F401
+from app.modules.rag import models as _rag_models  # noqa: F401
 from app.modules.vault import models as _vault_models  # noqa: F401
 from app.modules.workspaces import models as _workspace_models  # noqa: F401
 

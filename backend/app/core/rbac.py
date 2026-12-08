@@ -63,6 +63,18 @@ class Permission(StrEnum):
     DASHBOARD_READ = "dashboard:read"
     REPORTS_READ = "reports:read"
     REPORTS_EXPORT = "reports:export"
+    # Stage 4: AI Agent Engine, RAG Knowledge, Prompt Studio & AI Evaluation
+    AGENTS_READ = "agents:read"
+    AGENTS_MANAGE = "agents:manage"
+    AGENTS_RUN = "agents:run"
+    RAG_READ = "rag:read"
+    RAG_WRITE = "rag:write"
+    RAG_DELETE = "rag:delete"
+    PROMPTS_READ = "prompts:read"
+    PROMPTS_MANAGE = "prompts:manage"
+    PROMPTS_PUBLISH = "prompts:publish"
+    EVALS_READ = "evals:read"
+    EVALS_RUN = "evals:run"
 
 
 ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
@@ -92,6 +104,13 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.DASHBOARD_READ,
             Permission.REPORTS_READ,
             Permission.REPORTS_EXPORT,
+            Permission.AGENTS_READ,
+            Permission.AGENTS_RUN,
+            Permission.RAG_READ,
+            Permission.RAG_WRITE,
+            Permission.PROMPTS_READ,
+            Permission.EVALS_READ,
+            Permission.EVALS_RUN,
         }
     ),
     RoleName.AI_ENGINEER: frozenset(
@@ -106,6 +125,17 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.OPS_WRITE,
             Permission.DASHBOARD_READ,
             Permission.REPORTS_READ,
+            Permission.AGENTS_READ,
+            Permission.AGENTS_MANAGE,
+            Permission.AGENTS_RUN,
+            Permission.RAG_READ,
+            Permission.RAG_WRITE,
+            Permission.RAG_DELETE,
+            Permission.PROMPTS_READ,
+            Permission.PROMPTS_MANAGE,
+            Permission.PROMPTS_PUBLISH,
+            Permission.EVALS_READ,
+            Permission.EVALS_RUN,
         }
     ),
     RoleName.AGENT_OPERATOR: frozenset(
@@ -119,6 +149,11 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.OPS_WRITE,
             Permission.DASHBOARD_READ,
             Permission.REPORTS_READ,
+            Permission.AGENTS_READ,
+            Permission.AGENTS_RUN,
+            Permission.RAG_READ,
+            Permission.PROMPTS_READ,
+            Permission.EVALS_READ,
         }
     ),
     RoleName.AUDITOR: frozenset(
@@ -136,6 +171,10 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.OPS_READ,
             Permission.DASHBOARD_READ,
             Permission.REPORTS_READ,
+            Permission.AGENTS_READ,
+            Permission.RAG_READ,
+            Permission.PROMPTS_READ,
+            Permission.EVALS_READ,
         }
     ),
     RoleName.VIEWER: frozenset(
@@ -147,6 +186,10 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.OPS_READ,
             Permission.DASHBOARD_READ,
             Permission.REPORTS_READ,
+            Permission.AGENTS_READ,
+            Permission.RAG_READ,
+            Permission.PROMPTS_READ,
+            Permission.EVALS_READ,
         }
     ),
 }

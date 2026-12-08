@@ -15,12 +15,16 @@ from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.core.rate_limit import InMemorySlidingWindowLimiter
 from app.core.security import AES256GCMEnvelopeCipher
+from app.modules.agents.router import router as agents_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import auth_router, org_router, rbac_router
 from app.modules.crm.router import router as crm_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.data_management.router import router as data_router
+from app.modules.evaluations.router import router as evals_router
 from app.modules.operations.router import router as ops_router
+from app.modules.prompts.router import router as prompts_router
+from app.modules.rag.router import router as rag_router
 from app.modules.reports.router import router as reports_router
 from app.modules.system.router import system_router
 from app.modules.vault.router import router as vault_router
@@ -80,6 +84,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(data_router)
     api_v1.include_router(dashboard_router)
     api_v1.include_router(reports_router)
+    api_v1.include_router(agents_router)
+    api_v1.include_router(rag_router)
+    api_v1.include_router(prompts_router)
+    api_v1.include_router(evals_router)
     app.include_router(api_v1)
 
     return app

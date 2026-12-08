@@ -12,8 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.logging import request_id_ctx
 from app.core.rbac import AuthContext, Permission, get_db, require_permission
 from app.core.schemas import build_envelope
+from app.modules.agents.models import AIAgent
 from app.modules.crm.models import CRMCompany, CRMOpportunity
+from app.modules.evaluations.models import EvalDataset
 from app.modules.operations.models import OpsTask
+from app.modules.prompts.models import PromptTemplate
+from app.modules.rag.models import DocumentStatus, RAGDocument
 from app.modules.vault.models import VaultSecret
 from app.modules.workspaces.models import Workspace, WorkspaceStatus
 
@@ -80,6 +84,16 @@ async def get_environment_status(
                 "in_memory_single_process" if settings.rate_limit_enabled else "disabled"
             ),
             "cors_origins_count": len(settings.cors_origins),
+            "llm_provider": settings.llm_provider,
+            "gemini_configured": bool(
+                settings.gemini_api_key.strip()
+                and not settings.gemini_api_key.strip().startswith("CHANGE_ME")
+            ),
+            "vector_store_backend": (
+                "pgvector_store"
+                if settings.database_backend == "postgresql_pgvector"
+                else "sqlite_vector_store"
+            ),
         },
         request_id=ctx.request_id,
         execution_mode=settings.default_execution_mode,
@@ -141,9 +155,54 @@ async def list_capability_catalog(
             )
         ).scalar_one()
     )
+    ai_agent_count = int(
+        (
+            await db.execute(
+                select(func.count(AIAgent.id)).where(
+                    AIAgent.organization_id == ctx.organization_id
+                )
+            )
+        ).scalar_one()
+    )
+    rag_doc_count = int(
+        (
+            await db.execute(
+                select(func.count(RAGDocument.id)).where(
+                    RAGDocument.organization_id == ctx.organization_id,
+                    RAGDocument.status == DocumentStatus.INDEXED.value,
+                )
+            )
+        ).scalar_one()
+    )
+    prompt_tpl_count = int(
+        (
+            await db.execute(
+                select(func.count(PromptTemplate.id)).where(
+                    PromptTemplate.organization_id == ctx.organization_id
+                )
+            )
+        ).scalar_one()
+    )
+    eval_ds_count = int(
+        (
+            await db.execute(
+                select(func.count(EvalDataset.id)).where(
+                    EvalDataset.organization_id == ctx.organization_id
+                )
+            )
+        ).scalar_one()
+    )
 
     has_workspace = active_ws_count > 0
-    default_mode = request.app.state.settings.default_execution_mode
+    settings = request.app.state.settings
+    default_mode = settings.default_execution_mode
+    gemini_configured = bool(
+        settings.gemini_api_key.strip()
+        and not settings.gemini_api_key.strip().startswith("CHANGE_ME")
+    )
+    ai_active_mode = (
+        "LIVE" if (settings.llm_provider == "gemini" and gemini_configured) else "SIMULATION"
+    )
 
     catalog: list[dict[str, Any]] = [
         # ---- STAGE 3 LIVE BUSINESS CAPABILITIES ----
@@ -340,54 +399,189 @@ async def list_capability_catalog(
                 ],
             },
         },
-        # ---- STAGE 4-7 PLANNED / SIMULATION CAPABILITIES (HONESTLY LABELED) ----
+        # ---- STAGE 4 AI CORE & KNOWLEDGE INTELLIGENCE (SIMULATION BY DEFAULT; OPTIONAL GEMINI) ----
+        {
+            "key": "ai-agent-engine",
+            "title": "AI Agent Engine & Controlled Tool Calling",
+            "category": "AI Operations",
+            "business_problem": "Teams need bounded AI assistants that inspect authorized CRM, operations, and knowledge data without risking uncontrolled external actions.",
+            "expected_outcome": "Permission-aware AI agents with validated structured output, step-by-step audit traces, strict round/tool limits, and human approval gates.",
+            "stage_target": "Stage 4 (Operational in SIMULATION)",
+            "status": "ACTIVE",
+            "availability_state": ai_active_mode,
+            "supported_modes": ["SIMULATION", "LIVE"],
+            "active_mode": ai_active_mode,
+            "works_offline": True,
+            "route_path": "/agents",
+            "required_permissions": ["agents:read", "agents:manage", "agents:run"],
+            "required_integrations": ["SimulationLLMProvider (Offline Default)", "Optional Google Gemini API (google-genai)"],
+            "configuration_requirements": [
+                "Works offline in SIMULATION mode without external API keys",
+                "Optional live Gemini requires explicit GEMINI_API_KEY configuration",
+            ],
+            "limitations": [
+                "Default SimulationLLMProvider is deterministic offline mode and is NOT a real external LLM.",
+                "Sensitive write tools are blocked for Human-in-the-Loop approval; arbitrary shell/HTTP tools are prohibited.",
+            ],
+            "prerequisites": [
+                {"label": "Active workspace created", "met": has_workspace},
+                {"label": "At least one AI agent configured", "met": ai_agent_count > 0},
+                {"label": "Optional Gemini API key configured (only for LIVE mode)", "met": gemini_configured or ("gemini" in providers_in_vault)},
+            ],
+            "technical_details": {
+                "modules": ["Module 5: AI Agent Engine", "Module 18: Audit Trail"],
+                "adapters": ["SimulationLLMProvider", "google-genai GeminiLLMProvider"],
+                "endpoints": ["/api/v1/agents", "/api/v1/agents/{id}/run", "/api/v1/agents/tools/catalog"],
+            },
+        },
+        {
+            "key": "multi-agent-operations",
+            "title": "Multi-Agent Coordinator & Specialist Ops",
+            "category": "AI Operations",
+            "business_problem": "Complex operations require combining CRM, task, and knowledge checks without letting autonomous agents loop endlessly or modify production.",
+            "expected_outcome": "Controlled Coordinator -> bounded Specialist delegation with strict max delegation limits, structured evidence synthesis, and automatic sensitive-action blocking.",
+            "stage_target": "Stage 4 (Operational in SIMULATION)",
+            "status": "ACTIVE",
+            "availability_state": ai_active_mode,
+            "supported_modes": ["SIMULATION", "LIVE"],
+            "active_mode": ai_active_mode,
+            "works_offline": True,
+            "route_path": "/agents",
+            "required_permissions": ["agents:read", "agents:run"],
+            "required_integrations": ["Built-in Multi-Agent Coordinator"],
+            "configuration_requirements": ["At least 1 COORDINATOR agent and 1+ SPECIALIST agents"],
+            "limitations": [
+                "Delegation depth is strictly bounded (max 3 specialists per run).",
+                "Destructive, production, financial, or external customer messaging intents are blocked for human approval.",
+            ],
+            "prerequisites": [
+                {"label": "Active workspace created", "met": has_workspace},
+                {"label": "Coordinator and specialist agents configured", "met": ai_agent_count >= 2},
+            ],
+            "technical_details": {
+                "modules": ["Workflow 5: Multi-Agent Operations", "Module 5: AI Agent Engine"],
+                "endpoints": ["/api/v1/agents/multi-run", "/api/v1/agents/multi-runs"],
+            },
+        },
+        {
+            "key": "document-intelligence",
+            "title": "Company Document Intelligence (RAG)",
+            "category": "Knowledge & Research",
+            "business_problem": "Turn company policies, SOPs, and operational notes into cited answers without leaking data across organizations or workspaces.",
+            "expected_outcome": "Tenant- and workspace-isolated document chunking, vector search, prompt-injection boundaries, and honest grounded answers with citations.",
+            "stage_target": "Stage 4 (Operational in SIMULATION)",
+            "status": "ACTIVE",
+            "availability_state": ai_active_mode,
+            "supported_modes": ["SIMULATION", "LIVE"],
+            "active_mode": ai_active_mode,
+            "works_offline": True,
+            "route_path": "/knowledge",
+            "required_permissions": ["rag:read", "rag:write", "rag:delete"],
+            "required_integrations": ["Built-in Document Indexer & Vector Store"],
+            "configuration_requirements": [
+                "Offline default uses SQLiteVectorStore + DeterministicHashEmbeddingProvider",
+                "Production/CI supports PostgreSQL + pgvector and optional Gemini embeddings",
+            ],
+            "limitations": [
+                "Local offline mode uses a deterministic test hash embedder (not a semantic neural model).",
+                "PostgreSQL pgvector adapter is prepared for CI/production and not runtime-tested on local SQLite.",
+            ],
+            "prerequisites": [
+                {"label": "Active workspace created", "met": has_workspace},
+                {"label": "At least one knowledge document indexed", "met": rag_doc_count > 0},
+            ],
+            "technical_details": {
+                "modules": ["Module 6: RAG Knowledge System", "Workflow 3: Document Intelligence"],
+                "storage": ["SQLiteVectorStore (Local 8 GB RAM)", "PgVectorStore (Production/CI)"],
+                "endpoints": ["/api/v1/rag/documents", "/api/v1/rag/query", "/api/v1/rag/answer"],
+            },
+        },
+        {
+            "key": "prompt-engineering-studio",
+            "title": "Prompt Engineering Studio",
+            "category": "AI Operations",
+            "business_problem": "Ad-hoc prompt edits break agent outputs with no version history, diff audit, variable validation, or rollback safety.",
+            "expected_outcome": "Versioned prompt templates with immutable published releases, safe data-only {{variable}} rendering, unified diffs, and controlled test runs.",
+            "stage_target": "Stage 4 (Operational in SIMULATION)",
+            "status": "ACTIVE",
+            "availability_state": ai_active_mode,
+            "supported_modes": ["SIMULATION", "LIVE"],
+            "active_mode": ai_active_mode,
+            "works_offline": True,
+            "route_path": "/prompts",
+            "required_permissions": ["prompts:read", "prompts:manage", "prompts:publish"],
+            "required_integrations": ["Built-in Prompt Registry"],
+            "configuration_requirements": ["Active organization; secrets are strictly rejected inside prompt bodies"],
+            "limitations": [
+                "Prompt test runs use SimulationLLMProvider by default unless Gemini is explicitly configured.",
+            ],
+            "prerequisites": [
+                {"label": "Active workspace created", "met": has_workspace},
+                {"label": "At least one prompt template created", "met": prompt_tpl_count > 0},
+            ],
+            "technical_details": {
+                "modules": ["Module 7: Prompt Engineering Studio"],
+                "endpoints": ["/api/v1/prompts", "/api/v1/prompts/{id}/versions", "/api/v1/prompts/{id}/compare", "/api/v1/prompts/{id}/test"],
+            },
+        },
+        {
+            "key": "ai-evaluation-testing",
+            "title": "AI Evaluation & Regression Testing",
+            "category": "AI Operations",
+            "business_problem": "Teams deploy prompt or agent updates blindly without checking structured output, tool routing, citations, or prompt-injection safety.",
+            "expected_outcome": "Reproducible evaluation datasets, pass/fail checks, version regression comparison, and honest SIMULATION_BASED vs REAL_PROVIDER labeling.",
+            "stage_target": "Stage 4 (Operational in SIMULATION)",
+            "status": "ACTIVE",
+            "availability_state": ai_active_mode,
+            "supported_modes": ["SIMULATION", "LIVE"],
+            "active_mode": ai_active_mode,
+            "works_offline": True,
+            "route_path": "/evaluations",
+            "required_permissions": ["evals:read", "evals:run"],
+            "required_integrations": ["Built-in Deterministic Evaluator"],
+            "configuration_requirements": ["Evaluation dataset with at least one test case"],
+            "limitations": [
+                "SIMULATION_BASED runs verify pipeline, schema, tool-routing, and safety contracts offline; they do NOT prove real LLM factual accuracy.",
+            ],
+            "prerequisites": [
+                {"label": "Active workspace created", "met": has_workspace},
+                {"label": "At least one evaluation dataset created", "met": eval_ds_count > 0},
+            ],
+            "technical_details": {
+                "modules": ["Module 8: AI Evaluation & Testing"],
+                "endpoints": ["/api/v1/evals/datasets", "/api/v1/evals/runs", "/api/v1/evals/compare"],
+            },
+        },
+        # ---- STAGE 5-7 PLANNED CAPABILITIES (HONESTLY LABELED) ----
         {
             "key": "ai-customer-support",
             "title": "AI Customer Support Assistant",
             "category": "Customer Experience",
             "business_problem": "Answer recurring customer inquiries consistently with human approval before sensitive replies.",
-            "expected_outcome": "AI-assisted response drafting backed by RAG citations and human approval gates.",
-            "stage_target": "Stage 4 & Stage 7 (Planned)",
-            "status": "PLANNED_FOUNDATION_READY" if has_workspace else "NEEDS_WORKSPACE",
-            "availability_state": default_mode,
+            "expected_outcome": "AI-assisted response drafting backed by RAG citations and Stage 7 channel approval queues.",
+            "stage_target": "Stage 4 AI Ready / Stage 7 Live Channels",
+            "status": "ACTIVE" if has_workspace else "NEEDS_WORKSPACE",
+            "availability_state": ai_active_mode,
             "supported_modes": ["SIMULATION", "SANDBOX", "LIVE"],
-            "active_mode": default_mode,
-            "route_path": None,
-            "required_permissions": ["workspaces:read", "capabilities:read"],
-            "required_integrations": ["AI Provider (Gemini or Simulator)"],
-            "configuration_requirements": ["Stage 4 AI Agent Engine implementation"],
-            "limitations": ["Not yet operational in Stage 3; scheduled for Stage 4."],
+            "active_mode": ai_active_mode,
+            "works_offline": True,
+            "route_path": "/agents",
+            "required_permissions": ["agents:read", "agents:run", "rag:read"],
+            "required_integrations": ["AI Provider (Simulation Default or Gemini)"],
+            "configuration_requirements": [
+                "Stage 4 AI Core operational in SIMULATION mode",
+                "External support channels & full Human Approval Center scheduled for Stages 6-7",
+            ],
+            "limitations": [
+                "Drafting and knowledge lookup run in SIMULATION by default; external customer messaging is disabled until Stage 7.",
+            ],
             "prerequisites": [
                 {"label": "Active workspace created", "met": has_workspace},
                 {"label": "AI provider key stored in Vault (optional in SIMULATION)", "met": "gemini" in providers_in_vault},
             ],
             "technical_details": {
-                "modules": ["Module 5: AI Agent Engine", "Module 16: Human Approval Center"],
+                "modules": ["Module 5: AI Agent Engine", "Module 6: RAG Knowledge System"],
                 "adapters": ["SimulationLLMProvider", "google-genai GeminiLLMProvider"],
-            },
-        },
-        {
-            "key": "document-intelligence",
-            "title": "Company Document Intelligence",
-            "category": "Knowledge & Research",
-            "business_problem": "Turn PDFs, policies, and SOPs into cited answers so teams stop searching folders manually.",
-            "expected_outcome": "Cited knowledge answers grounded in organization documents.",
-            "stage_target": "Stage 4 (Planned)",
-            "status": "PLANNED_FOUNDATION_READY" if has_workspace else "NEEDS_WORKSPACE",
-            "availability_state": default_mode,
-            "supported_modes": ["SIMULATION", "SANDBOX", "LIVE"],
-            "active_mode": default_mode,
-            "route_path": None,
-            "required_permissions": ["workspaces:read", "capabilities:read"],
-            "required_integrations": ["Built-in Document Indexer"],
-            "configuration_requirements": ["Stage 4 RAG Knowledge System"],
-            "limitations": ["Not yet operational in Stage 3; scheduled for Stage 4."],
-            "prerequisites": [
-                {"label": "Active workspace created", "met": has_workspace},
-            ],
-            "technical_details": {
-                "modules": ["Module 6: RAG Knowledge System"],
-                "storage": ["pgvector (Production/CI)", "SQLite cosine fallback (Local 8 GB RAM)"],
             },
         },
         {
@@ -401,11 +595,12 @@ async def list_capability_catalog(
             "availability_state": default_mode,
             "supported_modes": ["SIMULATION", "SANDBOX", "LIVE"],
             "active_mode": default_mode,
+            "works_offline": False,
             "route_path": None,
             "required_permissions": ["workspaces:read", "vault:read_meta"],
             "required_integrations": ["WhatsApp Business Cloud API"],
             "configuration_requirements": ["Meta WhatsApp Sandbox/Live credentials in Vault"],
-            "limitations": ["Not yet operational in Stage 3; scheduled for Stage 7."],
+            "limitations": ["Not yet operational in Stage 4; scheduled for Stage 7."],
             "prerequisites": [
                 {"label": "Active workspace created", "met": has_workspace},
                 {"label": "WhatsApp token stored in Vault (required for SANDBOX/LIVE)", "met": "whatsapp" in providers_in_vault},

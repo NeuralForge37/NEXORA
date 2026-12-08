@@ -38,3 +38,13 @@ Bir aşamanın tamamlanması için:
 1. Aşama kapsamındaki tüm birim, entegrasyon, RBAC ve güvenlik testleri hatasız geçmelidir.
 2. Frontend build (`npm.cmd run build`) ve tip kontrolü (`tsc --noEmit`) temiz geçmelidir.
 3. Çalıştırılan komutlar, geçen/kalan sayılar ve test edilmemiş alanlar aşama raporunda dürüstçe raporlanmalıdır.
+
+
+---
+
+## Aşama 4 Doğrulanmış Test Kapsamı
+
+- **Backend (`pytest` — 35/35 Geçti, SQLite):** `test_agents.py`, `test_rag.py`, `test_prompts.py`, `test_evaluations.py`, `test_stage4_e2e_acceptance.py` (16 adımlı uçtan uca kabul testi, `google.genai.Client` monkeypatch ile sıfır dış ağ garantisi), `test_migrations.py` (`0001`–`0003` tam round-trip) ve tüm Aşama 2–3 regresyon testleri.
+- **Statik & Güvenlik Analizi:** `ruff check app tests` (0 hata), `mypy app` (86 dosya, 0 hata), `bandit -r app -q` (0 bulgu), gizli anahtar taraması (0 gerçek gizli kalıp).
+- **Frontend:** `tsc --noEmit` (0 hata), `eslint .` (0 hata), `vitest run` (8/8 test), `vite build` başarılı.
+- **Dürüstlük Sınırı:** PostgreSQL 16 + `pgvector` ve gerçek harici Gemini API çağrıları yerel makinede çalıştırılmamıştır; yalnızca SQLite + çevrimdışı simülasyon doğrulanmıştır.

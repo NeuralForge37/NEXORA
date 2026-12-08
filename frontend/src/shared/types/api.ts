@@ -147,6 +147,7 @@ export interface CapabilityItem {
   availability_state?: ExecutionMode;
   supported_modes: ExecutionMode[];
   active_mode: ExecutionMode;
+  works_offline?: boolean;
   route_path?: string | null;
   required_permissions: string[];
   required_integrations: string[];
@@ -391,4 +392,287 @@ export interface BusinessReport {
   rows: Array<Record<string, unknown>>;
   metric_definitions: Record<string, string>;
   unavailable_metrics: string[];
+}
+
+// ---- Stage 4: AI Core, Agent Engine, RAG, Prompt Studio, Evaluations ----
+
+export interface AgentToolMeta {
+  name: string;
+  description: string;
+  required_permission: string;
+  requires_human_approval: boolean;
+  timeout_seconds: number;
+  args_schema: Record<string, unknown>;
+}
+
+export interface AIAgent {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  name: string;
+  role_type: "GENERAL" | "COORDINATOR" | "SPECIALIST";
+  description: string;
+  provider: "simulation" | "gemini";
+  model_name: string;
+  prompt_template_id: string | null;
+  system_instructions: string;
+  allowed_tools: string[];
+  max_rounds: number;
+  max_tool_calls: number;
+  timeout_seconds: number;
+  output_schema_name: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentExecutionStep {
+  id: string;
+  step_index: number;
+  step_type: string;
+  tool_name: string | null;
+  status: string;
+  input_summary_json: Record<string, unknown>;
+  output_summary_json: Record<string, unknown>;
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface AgentExecution {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  agent_id: string;
+  provider: string;
+  model_name: string;
+  execution_mode: string;
+  status: string;
+  input_text: string;
+  output_text: string;
+  structured_output_json: Record<string, unknown> | null;
+  error_message: string | null;
+  rounds_used: number;
+  tool_calls_used: number;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  duration_ms: number;
+  created_at: string;
+  completed_at: string | null;
+  steps: AgentExecutionStep[];
+}
+
+export interface MultiAgentRun {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  coordinator_agent_id: string;
+  specialist_agent_ids: string[];
+  task_input: string;
+  status: string;
+  delegations_used: number;
+  max_delegations: number;
+  execution_mode: string;
+  final_result_json: {
+    result?: string;
+    evidence?: string[];
+    limitations?: string[];
+    blocked_actions?: string[];
+    specialist_executions?: Array<{
+      specialist_agent_id: string;
+      specialist_name: string;
+      execution_id: string;
+      status: string;
+      summary: string;
+      evidence_refs: string[];
+      error_message: string | null;
+    }>;
+  };
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface RAGDocument {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  title: string;
+  source_type: string;
+  content_sha256: string;
+  metadata: Record<string, unknown>;
+  status: string;
+  chunk_count: number;
+  embedding_provider: string;
+  embedding_dimensions: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RAGRetrievedChunk {
+  chunk_id: string;
+  document_id: string;
+  document_title: string;
+  source_type: string;
+  workspace_id: string | null;
+  chunk_index: number;
+  score: number;
+  content: string;
+  metadata: Record<string, unknown>;
+  prompt_injection_detected: boolean;
+}
+
+export interface RAGQueryResult {
+  query: string;
+  vector_store_backend: string;
+  embedding_provider: string;
+  total_matches: number;
+  prompt_injection_signals_found: boolean;
+  matches: RAGRetrievedChunk[];
+}
+
+export interface RAGCitation {
+  document_id: string;
+  document_title: string;
+  chunk_id: string;
+  chunk_index: number;
+  score: number;
+  excerpt: string;
+}
+
+export interface RAGAnswerResult {
+  status: "ANSWERED" | "NO_RELEVANT_RESULTS";
+  question: string;
+  answer: string;
+  provider: string;
+  model_name: string;
+  execution_mode: string;
+  citations: RAGCitation[];
+  prompt_injection_boundary_triggered: boolean;
+  limitations: string[];
+}
+
+export interface PromptVersion {
+  id: string;
+  template_id: string;
+  version_number: number;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  template_text: string;
+  variables_schema: Record<string, unknown>;
+  detected_variables: string[];
+  changelog: string;
+  published_at: string | null;
+  created_at: string;
+}
+
+export interface PromptTemplate {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  name: string;
+  slug: string;
+  description: string;
+  category: string;
+  tags: string[];
+  latest_version: number;
+  published_version: number | null;
+  created_at: string;
+  updated_at: string;
+  versions: PromptVersion[];
+}
+
+export interface PromptDiffResult {
+  template_id: string;
+  from_version: number;
+  to_version: number;
+  unified_diff: string[];
+  added_variables: string[];
+  removed_variables: string[];
+}
+
+export interface PromptTestResult {
+  template_id: string;
+  version_number: number;
+  provider: string;
+  model_name: string;
+  execution_mode: string;
+  rendered_prompt: string;
+  output_text: string;
+  structured_output: Record<string, unknown> | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+}
+
+export interface EvalCase {
+  id: string;
+  dataset_id: string;
+  name: string;
+  input_text: string;
+  variables: Record<string, string>;
+  expected_keywords: string[];
+  expected_tool_name: string | null;
+  require_structured_output: boolean;
+  require_citations: boolean;
+  is_injection_test: boolean;
+  created_at: string;
+}
+
+export interface EvalDataset {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  name: string;
+  description: string;
+  case_count: number;
+  cases: EvalCase[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EvalCaseResult {
+  id: string;
+  case_id: string;
+  case_name: string;
+  passed: boolean;
+  score: number;
+  checks: Record<string, boolean>;
+  output_preview: string;
+  error_message: string | null;
+}
+
+export interface EvalRun {
+  id: string;
+  organization_id: string;
+  dataset_id: string;
+  agent_id: string | null;
+  prompt_template_id: string | null;
+  prompt_version_number: number | null;
+  provider: string;
+  evaluation_category: "SIMULATION_BASED" | "REAL_PROVIDER";
+  disclaimer: string;
+  total_cases: number;
+  passed_cases: number;
+  failed_cases: number;
+  pass_rate: number;
+  summary_metrics: Record<string, unknown>;
+  created_at: string;
+  completed_at: string | null;
+  results: EvalCaseResult[];
+}
+
+export interface EvalCompareResult {
+  baseline_run_id: string;
+  candidate_run_id: string;
+  baseline_category: string;
+  candidate_category: string;
+  baseline_pass_rate: number;
+  candidate_pass_rate: number;
+  pass_rate_delta: number;
+  regressions_count: number;
+  improvements_count: number;
+  case_deltas: Array<{
+    case_id: string;
+    case_name: string;
+    baseline_passed: boolean;
+    candidate_passed: boolean;
+    status: "REGRESSED" | "IMPROVED" | "UNCHANGED";
+  }>;
 }

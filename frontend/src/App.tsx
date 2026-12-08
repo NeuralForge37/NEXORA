@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./app/AppShell";
 import { AuthProvider } from "./app/AuthContext";
 import { ProtectedRoute } from "./app/ProtectedRoute";
+import { AgentsPage } from "./modules/agents/AgentsPage";
 import { AuditPage } from "./modules/audit/AuditPage";
 import { LoginPage } from "./modules/auth/LoginPage";
 import { RegisterPage } from "./modules/auth/RegisterPage";
@@ -9,7 +10,10 @@ import { CapabilitiesPage } from "./modules/capabilities/CapabilitiesPage";
 import { CRMPage } from "./modules/crm/CRMPage";
 import { DashboardPage } from "./modules/dashboard/DashboardPage";
 import { DataManagementPage } from "./modules/data_management/DataManagementPage";
+import { EvaluationsPage } from "./modules/evaluations/EvaluationsPage";
 import { OperationsPage } from "./modules/operations/OperationsPage";
+import { PromptStudioPage } from "./modules/prompts/PromptStudioPage";
+import { KnowledgePage } from "./modules/rag/KnowledgePage";
 import { ReportsPage } from "./modules/reports/ReportsPage";
 import { SettingsPage } from "./modules/settings/SettingsPage";
 import { VaultPage } from "./modules/vault/VaultPage";
@@ -38,6 +42,10 @@ export function App() {
             <Route path="operations" element={<OperationsPage />} />
             <Route path="data" element={<DataManagementPage />} />
             <Route path="reports" element={<ReportsPage />} />
+            <Route path="agents" element={<AgentsPage />} />
+            <Route path="knowledge" element={<KnowledgePage />} />
+            <Route path="prompts" element={<PromptStudioPage />} />
+            <Route path="evaluations" element={<EvaluationsPage />} />
             <Route path="workspaces" element={<WorkspacesPage />} />
             <Route path="vault" element={<VaultPage />} />
             <Route path="audit" element={<AuditPage />} />

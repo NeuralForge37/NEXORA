@@ -1,0 +1,342 @@
+import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "../../app/AuthContext";
+import { apiRequest, ApiError } from "../../shared/api/client";
+import {
+  EmptyState,
+  ErrorBanner,
+  LoadingState,
+  ModeBadge,
+} from "../../shared/components/StatusWidgets";
+import type {
+  RAGAnswerResult,
+  RAGDocument,
+  RAGQueryResult,
+} from "../../shared/types/api";
+
+export function KnowledgePage() {
+  const { activeWorkspace, hasPermission } = useAuth();
+  const [docs, setDocs] = useState<RAGDocument[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Ingest form
+  const [title, setTitle] = useState("");
+  const [sourceType, setSourceType] = useState("policy");
+  const [content, setContent] = useState("");
+  const [departmentTag, setDepartmentTag] = useState("operations");
+
+  // Search / Answer form
+  const [question, setQuestion] = useState("");
+  const [queryRes, setQueryRes] = useState<RAGQueryResult | null>(null);
+  const [answerRes, setAnswerRes] = useState<RAGAnswerResult | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const loadDocs = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const wsQuery = activeWorkspace ? `?workspace_id=${encodeURIComponent(activeWorkspace.id)}` : "";
+      const res = await apiRequest<RAGDocument[]>(`/rag/documents${wsQuery}`);
+      setDocs(res.data);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to load knowledge documents.");
+    } finally {
+      setLoading(false);
+    }
+  }, [activeWorkspace]);
+
+  useEffect(() => {
+    void loadDocs();
+  }, [loadDocs]);
+
+  async function handleIngest(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await apiRequest<RAGDocument>("/rag/documents", {
+        method: "POST",
+        body: JSON.stringify({
+          title,
+          source_type: sourceType,
+          content,
+          workspace_id: activeWorkspace?.id ?? null,
+          metadata: { department: departmentTag },
+          embedding_provider: "deterministic_test",
+        }),
+      });
+      setNotice(
+        `Indexed "${res.data.title}" into ${res.data.chunk_count} chunk(s) (${res.data.embedding_provider}).`
+      );
+      setTitle("");
+      setContent("");
+      await loadDocs();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Document ingestion failed.");
+    }
+  }
+
+  async function handleDelete(docId: string) {
+    setError(null);
+    try {
+      await apiRequest(`/rag/documents/${docId}`, { method: "DELETE" });
+      setNotice("Document and indexed chunks deleted.");
+      await loadDocs();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Delete failed.");
+    }
+  }
+
+  async function handleQuery(e: React.FormEvent) {
+    e.preventDefault();
+    if (!question.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await apiRequest<RAGQueryResult>("/rag/query", {
+        method: "POST",
+        body: JSON.stringify({
+          query: question,
+          workspace_id: activeWorkspace?.id ?? null,
+          top_k: 5,
+        }),
+      });
+      setQueryRes(res.data);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Knowledge retrieval failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleGroundedAnswer() {
+    if (!question.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await apiRequest<RAGAnswerResult>("/rag/answer", {
+        method: "POST",
+        body: JSON.stringify({
+          question,
+          workspace_id: activeWorkspace?.id ?? null,
+          top_k: 4,
+          provider: "simulation",
+        }),
+      });
+      setAnswerRes(res.data);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Document Intelligence answer failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="page-header">
+        <div>
+          <h1>Knowledge Base &amp; Document Intelligence (RAG)</h1>
+          <p className="page-subtitle">
+            Tenant- and workspace-isolated document chunking, retrieval, untrusted-data prompt-injection boundaries, and cited answers. Local offline mode uses a deterministic test embedder on SQLite.
+          </p>
+        </div>
+        <ModeBadge mode="SIMULATION" />
+      </div>
+
+      <ErrorBanner error={error} onDismiss={() => setError(null)} />
+      {notice && (
+        <div className="card" style={{ marginBottom: 16, borderLeft: "4px solid var(--accent)" }}>
+          {notice}
+        </div>
+      )}
+
+      <div className="grid-cards" style={{ marginBottom: 16 }}>
+        {hasPermission("rag:write") && (
+          <section className="card">
+            <h2 style={{ marginTop: 0, fontSize: 17 }}>Ingest Knowledge Document</h2>
+            <form onSubmit={(e) => void handleIngest(e)} style={{ display: "grid", gap: 10 }}>
+              <input
+                className="input"
+                placeholder="Document title (e.g. Refund & SLA Policy 2026)"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+              />
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                <input
+                  className="input"
+                  placeholder="Source type (policy, sop, wiki)"
+                  value={sourceType}
+                  onChange={(e) => setSourceType(e.target.value)}
+                />
+                <input
+                  className="input"
+                  placeholder="Department tag"
+                  value={departmentTag}
+                  onChange={(e) => setDepartmentTag(e.target.value)}
+                />
+              </div>
+              <textarea
+                className="input"
+                rows={5}
+                placeholder="Paste plain text / markdown policy content..."
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                required
+              />
+              <button type="submit" className="btn btn-primary">
+                Ingest &amp; Index Document
+              </button>
+            </form>
+          </section>
+        )}
+
+        <section className="card">
+          <h2 style={{ marginTop: 0, fontSize: 17 }}>Query &amp; Grounded Q&amp;A (Workflow 3)</h2>
+          <form onSubmit={(e) => void handleQuery(e)} style={{ display: "grid", gap: 10 }}>
+            <textarea
+              className="input"
+              rows={3}
+              placeholder="Ask a question across your workspace knowledge documents..."
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              required
+            />
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="submit" className="btn" disabled={busy}>
+                Retrieve Chunks
+              </button>
+              {hasPermission("agents:run") && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busy}
+                  onClick={() => void handleGroundedAnswer()}
+                >
+                  Generate Cited Answer (Simulation)
+                </button>
+              )}
+            </div>
+          </form>
+
+          {answerRes && (
+            <div
+              style={{
+                marginTop: 14,
+                padding: 12,
+                background: "var(--bg-subtle)",
+                borderRadius: "var(--radius-sm)",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                <strong>
+                  Status: {answerRes.status} ({answerRes.execution_mode})
+                </strong>
+                {answerRes.prompt_injection_boundary_triggered && (
+                  <span className="badge badge-warning">Injection Signals Quarantined</span>
+                )}
+              </div>
+              <p style={{ margin: "6px 0", fontSize: 14 }}>{answerRes.answer}</p>
+              {answerRes.citations.length > 0 && (
+                <div style={{ fontSize: 12, marginTop: 8 }}>
+                  <strong>Citations:</strong>
+                  <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+                    {answerRes.citations.map((c) => (
+                      <li key={c.chunk_id}>
+                        {c.document_title} (chunk #{c.chunk_index}, score {c.score}): {c.excerpt}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {answerRes.limitations.length > 0 && (
+                <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>
+                  <strong>Limitations:</strong> {answerRes.limitations.join(" ")}
+                </div>
+              )}
+            </div>
+          )}
+
+          {queryRes && (
+            <div style={{ marginTop: 12, fontSize: 13 }}>
+              <strong>
+                Retrieved {queryRes.total_matches} chunk(s) via {queryRes.vector_store_backend}
+              </strong>
+              {queryRes.matches.map((m) => (
+                <div
+                  key={m.chunk_id}
+                  style={{
+                    marginTop: 6,
+                    padding: 8,
+                    border: "1px solid var(--border)",
+                    borderRadius: "var(--radius-sm)",
+                  }}
+                >
+                  <div>
+                    <strong>{m.document_title}</strong> • chunk #{m.chunk_index} • score {m.score}
+                    {m.prompt_injection_detected && (
+                      <span className="badge badge-warning" style={{ marginLeft: 8 }}>
+                        Prompt-Injection Pattern Flagged
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: 12, marginTop: 4 }}>{m.content}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      <section className="card">
+        <h2 style={{ marginTop: 0, fontSize: 17 }}>Indexed Documents</h2>
+        {loading ? (
+          <LoadingState label="Loading indexed documents..." />
+        ) : docs.length === 0 ? (
+          <EmptyState
+            title="No documents indexed in this workspace"
+            description="Ingest a policy, SOP, or operational note above to enable cited knowledge answers."
+          />
+        ) : (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Type</th>
+                <th>Chunks</th>
+                <th>Embedder</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {docs.map((doc) => (
+                <tr key={doc.id}>
+                  <td>{doc.title}</td>
+                  <td>{doc.source_type}</td>
+                  <td>{doc.chunk_count}</td>
+                  <td>{doc.embedding_provider}</td>
+                  <td>
+                    <span className="badge badge-neutral">{doc.status}</span>
+                  </td>
+                  <td>
+                    {hasPermission("rag:delete") && (
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => void handleDelete(doc.id)}
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </>
+  );
+}

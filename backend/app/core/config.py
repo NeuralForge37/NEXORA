@@ -49,6 +49,16 @@ class Settings(BaseSettings):
     auth_rate_limit_max_requests: int = Field(default=20, ge=1, le=1000)
     auth_rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
 
+    # Stage 4: AI Provider & RAG settings (external providers disabled unless explicitly configured)
+    llm_provider: Literal["simulation", "gemini"] = "simulation"
+    gemini_mode: Literal["SIMULATION", "SANDBOX", "LIVE"] = "SIMULATION"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+    gemini_embedding_model: str = "text-embedding-004"
+    ai_default_timeout_seconds: int = Field(default=20, ge=1, le=120)
+    rag_max_document_bytes: int = Field(default=512 * 1024, ge=1024, le=5 * 1024 * 1024)
+    rag_max_chunks_per_document: int = Field(default=200, ge=1, le=1000)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _parse_cors_origins(cls, value: object) -> list[str]:
