@@ -85,6 +85,20 @@ class ChaosProbeOutcome:
     reason: str
 
 
+@dataclass(frozen=True)
+class TenantIsolationProbeOutcome:
+    cross_tenant_blocked: bool
+    spoofed_org_rejected: bool
+    reason: str
+
+
+@dataclass(frozen=True)
+class MultiModuleE2EProbeOutcome:
+    all_stages_passed: bool
+    stage_results: dict[str, bool]
+    reason: str
+
+
 class ReliabilityTargetBundle(Protocol):
     """Adapter protocol isolating the Reliability Lab runner from concrete platform plumbing."""
 
@@ -133,3 +147,9 @@ class ReliabilityTargetBundle(Protocol):
     ) -> ReliabilityMechanismProbeOutcome: ...
 
     async def probe_chaos_scenario(self, *, fault_type: str) -> ChaosProbeOutcome: ...
+
+    async def probe_tenant_isolation(
+        self, *, requester_org_id: str, target_org_id: str
+    ) -> TenantIsolationProbeOutcome: ...
+
+    async def probe_multi_module_e2e(self, *, scenario: str) -> MultiModuleE2EProbeOutcome: ...

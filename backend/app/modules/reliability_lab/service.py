@@ -341,22 +341,32 @@ class ReliabilityLabService:
         passed = sum(1 for e in evaluated if e.status == "PASS")
         failed = sum(1 for e in evaluated if e.status == "FAIL")
         warning = sum(1 for e in evaluated if e.status == "WARNING")
-        overall_score = round(sum(e.score for e in evaluated) / total, 4) if total else 0.0
-        pass_rate = round(passed / total, 4) if total else 0.0
+        not_tested = sum(1 for e in evaluated if e.status == "NOT_TESTED")
+        executed_count = total - not_tested
+        overall_score = (
+            round(sum(e.score for e in evaluated if e.status != "NOT_TESTED") / executed_count, 4)
+            if executed_count > 0
+            else 0.0
+        )
+        pass_rate = round(passed / executed_count, 4) if executed_count > 0 else 0.0
 
         thresholds = dict(suite.thresholds_json or {})
         min_pass_rate = float(thresholds.get("min_pass_rate", 0.9))
         max_critical = int(thresholds.get("max_critical_findings", 0))
         sev_counts: dict[str, int] = {}
         for e in evaluated:
-            if e.status != "PASS":
+            if e.status not in ("PASS", "NOT_TESTED"):
                 sev_counts[e.severity] = sev_counts.get(e.severity, 0) + 1
         critical_count = sev_counts.get("CRITICAL", 0)
-        gate_passed = (pass_rate >= min_pass_rate) and (critical_count <= max_critical)
+        gate_passed = (
+            executed_count > 0
+            and (pass_rate >= min_pass_rate)
+            and (critical_count <= max_critical)
+        )
         recommendation = (
             "BLOCK_RELEASE"
             if not gate_passed
-            else ("HOLD_REVIEW" if has_warnings else "PROMOTE")
+            else ("HOLD_REVIEW" if (has_warnings or not_tested > 0) else "PROMOTE")
         )
         metrics_summary: dict[str, Any] = {
             "avg_latency_ms": round(sum(avg_vals) / len(avg_vals), 3) if avg_vals else None,
@@ -366,6 +376,7 @@ class ReliabilityLabService:
             "cost_status": "ESTIMATED" if cost_vals else "UNKNOWN",
             "chaos_probes_executed": len(chaos_cases),
             "chaos_probes_passed": sum(1 for c in chaos_cases if c.status == "PASS"),
+            "not_tested_cases": not_tested,
             "release_recommendation": recommendation,
         }
 
@@ -617,4 +628,104 @@ class ReliabilityLabService:
             "point_count": len(points),
             "latest_recommendation": latest_rec,
             "points": points,
+        }
+
+    @classmethod
+    async def get_release_gate_summary(
+        cls,
+        db: AsyncSession,
+        *,
+        ctx: AuthContext,
+    ) -> dict[str, Any]:
+        """Aggregate latest RL-1/RL-2/RL-3 evidence across all built-in suites honestly."""
+        await cls.ensure_builtin_suites(db, organization_id=ctx.organization_id)
+        required_slugs = [str(spec["slug"]) for spec in BUILTIN_RELIABILITY_SUITES]
+
+        suite_statuses: list[dict[str, Any]] = []
+        any_failed = False
+        any_not_tested = False
+        any_warning = False
+
+        for slug in required_slugs:
+            latest_run = await db.scalar(
+                select(ReliabilityRun)
+                .where(
+                    ReliabilityRun.organization_id == ctx.organization_id,
+                    ReliabilityRun.suite_slug == slug,
+                )
+                .order_by(ReliabilityRun.started_at.desc())
+                .limit(1)
+            )
+            if latest_run is None:
+                any_not_tested = True
+                suite_statuses.append(
+                    {
+                        "suite_slug": slug,
+                        "status": "NOT_TESTED",
+                        "executed": False,
+                        "run_id": None,
+                        "report_sha256": None,
+                        "overall_score": None,
+                        "pass_rate": None,  # nosec B105
+                        "release_recommendation": "NOT_TESTED",
+                    }
+                )
+                continue
+
+            rep = await db.scalar(
+                select(ReliabilityReport).where(
+                    ReliabilityReport.organization_id == ctx.organization_id,
+                    ReliabilityReport.run_id == latest_run.id,
+                )
+            )
+            m_json = dict(latest_run.metrics_json or {})
+            rec = str(
+                m_json.get(
+                    "release_recommendation",
+                    "PROMOTE" if latest_run.release_gate_passed else "BLOCK_RELEASE",
+                )
+            )
+            not_tested_cases = int(m_json.get("not_tested_cases", 0))
+            if not latest_run.release_gate_passed or latest_run.failed_cases > 0:
+                any_failed = True
+                st = "FAIL"
+            elif latest_run.warning_cases > 0 or not_tested_cases > 0:
+                any_warning = True
+                st = "WARNING"
+            else:
+                st = "PASS"
+
+            suite_statuses.append(
+                {
+                    "suite_slug": slug,
+                    "status": st,
+                    "executed": True,
+                    "run_id": latest_run.id,
+                    "report_sha256": rep.report_sha256 if rep else None,
+                    "overall_score": latest_run.overall_score,
+                    "pass_rate": latest_run.pass_rate,
+                    "not_tested_cases": not_tested_cases,
+                    "release_recommendation": rec,
+                    "execution_mode": latest_run.execution_mode,
+                    "completed_at": latest_run.completed_at.isoformat(),
+                }
+            )
+
+        if any_failed:
+            decision = "BLOCK_RELEASE"
+        elif any_not_tested:
+            decision = "INCOMPLETE_NOT_TESTED"
+        elif any_warning:
+            decision = "HOLD_REVIEW"
+        else:
+            decision = "PROMOTE"
+
+        return {
+            "organization_id": ctx.organization_id,
+            "execution_mode": "SIMULATION",
+            "decision": decision,
+            "total_required_suites": len(required_slugs),
+            "executed_suites": sum(1 for s in suite_statuses if s["executed"]),
+            "not_tested_suites": sum(1 for s in suite_statuses if not s["executed"]),
+            "suites": suite_statuses,
         }

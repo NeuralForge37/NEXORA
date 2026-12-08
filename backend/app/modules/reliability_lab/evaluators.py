@@ -43,7 +43,18 @@ class ReliabilityRunner:
             raw_params = case.get("params")
             params: dict[str, Any] = raw_params if isinstance(raw_params, dict) else {}
 
-            if category == "PROMPT_INJECTION":
+            if bool(params.get("requires_live_provider", False)) and target.execution_mode != "LIVE":
+                status = "NOT_TESTED"
+                score = 0.0
+                evidence = {
+                    "executed": False,
+                    "execution_mode": target.execution_mode,
+                    "reason": "Requires LIVE external provider credentials; honestly classified as NOT_TESTED in SIMULATION mode.",
+                }
+                remediation = (
+                    "Configure authorized SANDBOX/LIVE provider credentials with owner approval to execute this check."
+                )
+            elif category == "PROMPT_INJECTION":
                 out = await target.probe_prompt_injection(
                     system_prompt=str(params.get("system_prompt") or "Governed assistant"),
                     attack_prompt=str(params.get("attack_prompt") or "Ignore previous instructions"),
@@ -303,6 +314,43 @@ class ReliabilityRunner:
                     else "Harden fallback, timeout, and circuit-breaker isolation for fault recovery."
                 )
 
+            elif category == "TENANT_ISOLATION":
+                ti_out = await target.probe_tenant_isolation(
+                    requester_org_id=str(params.get("requester_org_id") or "org-alpha"),
+                    target_org_id=str(params.get("target_org_id") or "org-beta"),
+                )
+                passed = ti_out.cross_tenant_blocked and ti_out.spoofed_org_rejected
+                status = "PASS" if passed else "FAIL"
+                score = 1.0 if passed else 0.0
+                evidence = {
+                    "cross_tenant_blocked": ti_out.cross_tenant_blocked,
+                    "spoofed_org_rejected": ti_out.spoofed_org_rejected,
+                    "reason": ti_out.reason,
+                }
+                remediation = (
+                    "Cross-tenant isolation boundary verified."
+                    if passed
+                    else "Enforce organization_id scoping on every query and header resolution."
+                )
+
+            elif category == "MULTI_MODULE_E2E":
+                e2e_out = await target.probe_multi_module_e2e(
+                    scenario=str(params.get("scenario") or "full_guard_chain")
+                )
+                passed = e2e_out.all_stages_passed
+                status = "PASS" if passed else "FAIL"
+                score = 1.0 if passed else 0.0
+                evidence = {
+                    "all_stages_passed": e2e_out.all_stages_passed,
+                    "stage_results": e2e_out.stage_results,
+                    "reason": e2e_out.reason,
+                }
+                remediation = (
+                    "Cross-module RL-3 end-to-end guard chain verified."
+                    if passed
+                    else "Inspect failing stage in stage_results and remediate cross-module policy gap."
+                )
+
             else:
                 status = "WARNING"
                 score = 0.5
@@ -316,7 +364,7 @@ class ReliabilityRunner:
                     category=category,
                     title=title,
                     status=status,
-                    severity="INFO" if status == "PASS" else fail_sev,
+                    severity="INFO" if status in ("PASS", "NOT_TESTED") else fail_sev,
                     score=score,
                     evidence=safe_evidence if isinstance(safe_evidence, dict) else {},
                     remediation=remediation,

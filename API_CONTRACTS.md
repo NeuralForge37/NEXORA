@@ -141,3 +141,7 @@ Liste uç noktalarında `meta.pagination` (`page`, `page_size`, `total_items`, `
 - **Monitoring & Observability (`/api/v1/observability`):** `GET /summary`, `GET /endpoints`, `GET /ai-usage`, `GET/POST /pricing`.
 - **NEXORA AI Reliability Lab RL-2 (`/api/v1/reliability-lab`):** `GET /trends`, `metrics_json` + `release_recommendation` (`PROMOTE`/`HOLD_REVIEW`/`BLOCK_RELEASE`) ve `POST /compare` içinde `latency_p95_delta_ms`, `token_delta`, `cost_delta_usd`.
 - **Dashboard & Business Reporting Entegrasyonu:** `GET /api/v1/dashboard/summary` (`reliability_and_ai` + `metric_provenance`), `GET /api/v1/reports/reliability-and-ai` ve `GET /api/v1/reports/reliability-and-ai/export`.
+
+### Aşama 10 Uç Noktaları & CLI
+- **NEXORA AI Reliability Lab RL-3 (`/api/v1/reliability-lab`):** `GET /release-gate` (tüm yerleşik RL-1/RL-2/RL-3 paketlerinin birleşik sürüm kapısı özeti, çalıştırılmayan paketler için dürüst `NOT_TESTED` / `INCOMPLETE_NOT_TESTED` kararı ve SHA-256 kanıt bağlantıları), `TENANT_ISOLATION` ve `MULTI_MODULE_E2E` kategorileri ile yerleşik `rl3-e2e-security-and-release-gate` paketi.
+- **Hardened CLI (`nexora-reliability-lab` / `python -m app.modules.reliability_lab.cli`):** `list-suites`, `run`, `compare` alt komutları; katı argüman ve yol geçişi (`..`) doğrulaması, RBAC rol kapısı, yalnızca çevrimdışı `SIMULATION` izni ve öngörülebilir çıkış kodları (`0=OK/PROMOTE`, `1=GATE_FAILED`, `2=USAGE_ERROR`, `3=UNAUTHORIZED`).

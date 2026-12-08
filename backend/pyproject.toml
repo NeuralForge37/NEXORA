@@ -35,6 +35,9 @@ dev = [
     "pip-audit>=2.7.0,<3.0.0",
 ]
 
+[project.scripts]
+nexora-reliability-lab = "app.modules.reliability_lab.cli:main"
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 markers = [

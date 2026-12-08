@@ -46,7 +46,7 @@ def build_reliability_evidence_report(
             }
         )
 
-    has_warnings = any(c.status == "WARNING" for c in cases)
+    has_warnings = any(c.status in ("WARNING", "NOT_TESTED") for c in cases)
     recommendation = (
         "BLOCK_RELEASE"
         if not release_gate_passed

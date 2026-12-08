@@ -94,3 +94,9 @@ Bir aşamanın tamamlanması için:
 - **Frontend Vitest & Build:** **23/23** test (8 dosya, `stage9ReliabilityObservability.test.ts` dahil), `tsc --noEmit`, `eslint` ve `vite build` yeşil.
 - **Statik & Güvenlik Kapıları:** `ruff` (0 hata), `mypy` (166 dosya, 0 hata), `bandit` (0 bulgu), CI YAML geçerli, 0 gerçek sır sızıntısı, ASGI `/api/v1/health/live` smoke doğrulandı.
 - **Dürüstlük Sınırı:** Tüm Aşama 9 testleri ve RL-2 chaos/gecikme/maliyet senaryoları izole yerel `SIMULATION` + SQLite üzerinde yürütülmüştür; PostgreSQL 16 çalışma zamanı yalnızca CI/PostgreSQL ortamına aittir.
+
+### Aşama 10 Doğrulama Özeti (2026-12-08)
+- **Backend Pytest (SQLite `sqlite+aiosqlite`):** **68/68** geçti (Aşama 2–10 tam regresyon, Alembic `0001`–`0008` round-trip, `test_stage10_e2e_platform.py` 15-senaryo uçtan uca doğrulama, `test_stage10_security_and_cli.py` güvenlik regresyonu + RL-3 `NOT_TESTED` dürüstlüğü + CLI sertleştirme).
+- **Frontend Vitest & Build:** **28/28** test (9 dosya, `stage10FrontendJourneys.test.tsx` gerçek `jsdom` DOM kullanıcı yolculukları dahil), `tsc --noEmit`, `eslint` ve `vite build` yeşil.
+- **Statik & Güvenlik Kapıları:** `ruff` (0 hata), `mypy` (167 dosya, 0 hata), `bandit` (0 bulgu), `python -m app.modules.reliability_lab.cli` smoke doğrulandı, CI YAML geçerli, 0 gerçek sır sızıntısı, ASGI `/api/v1/health/live` smoke yeşil.
+- **Dürüstlük Sınırı:** Tüm testler izole yerel `SIMULATION` + SQLite üzerinde çalıştırılmıştır; canlı harici sağlayıcılar ve PostgreSQL 16 çalışma zamanı `NOT_TESTED` (CI kapsamı) olarak açıkça sınıflandırılmıştır.

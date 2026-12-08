@@ -21,6 +21,8 @@ class ReliabilityCaseDefinition(BaseModel):
         "TOKEN_AND_COST",
         "RELIABILITY_RETRY_DLQ",
         "CHAOS_PROBE",
+        "TENANT_ISOLATION",
+        "MULTI_MODULE_E2E",
     ]
     title: str = Field(min_length=3, max_length=200)
     severity_on_fail: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"] = "HIGH"

@@ -137,3 +137,16 @@ async def get_reliability_trends(
         request_id=ctx.request_id,
         execution_mode="SIMULATION",
     )
+
+
+@router.get("/release-gate")
+async def get_reliability_release_gate(
+    ctx: Annotated[AuthContext, Depends(require_permission(Permission.RELIABILITY_LAB_READ))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    data = await ReliabilityLabService.get_release_gate_summary(db, ctx=ctx)
+    return build_envelope(
+        data,
+        request_id=ctx.request_id,
+        execution_mode="SIMULATION",
+    )

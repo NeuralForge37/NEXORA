@@ -4,6 +4,13 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) ve [Semantic V
 
 ---
 
+## [0.10.0-stage10] - 2026-12-08
+
+### Added (Aşama 10 — Comprehensive E2E Verification, Security Regression, RL-3 & Hardened CLI)
+- **Modül 28 — NEXORA AI Reliability Lab (RL-3):** Çoklu modül uçtan uca koruma zinciri (`MULTI_MODULE_E2E`) ve çapraz tenant yalıtımı (`TENANT_ISOLATION`) değerlendiricileri, yerleşik 8 vakalı `rl3-e2e-security-and-release-gate` paketi, yapılandırılmamış canlı sağlayıcı vakaları için dürüst `NOT_TESTED` sınıflandırması ve tüm yerleşik RL-1/RL-2/RL-3 paketlerini kanıt SHA-256 bağlantılarıyla toplayan `GET /api/v1/reliability-lab/release-gate` uç noktası.
+- **Sertleştirilmiş Reliability Lab CLI (`backend/app/modules/reliability_lab/cli.py`):** `argparse` tabanlı `list-suites`, `run` ve `compare` komutları; katı regex ve `..` yol geçişi doğrulaması, sıfır shell/eval yürütmesi, RBAC rol yetkisi denetimi, çevrimdışı `SIMULATION` zorunluluğu, PII/sır redaksiyonlu JSON/Markdown/SHA-256 rapor yazımı ve öngörülebilir çıkış kodları (`0`/`1`/`2`/`3`).
+- **Kapsamlı E2E, Güvenlik Regresyonu & Frontend Yolculuk Testleri:** 15 senaryolu uçtan uca platform testi (`test_stage10_e2e_platform.py`), güvenlik regresyonu ve CLI kötüye kullanım testi (`test_stage10_security_and_cli.py`) ve 5 gerçek `jsdom` React kullanıcı yolculuğu testi (`stage10FrontendJourneys.test.tsx`).
+
 ## [0.9.0-stage9] - 2026-12-08
 
 ### Added (Aşama 9 — Reliability & Observability + AI Reliability Lab RL-2 + BI Entegrasyonu)
