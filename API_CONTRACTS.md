@@ -119,3 +119,11 @@ Liste uç noktalarında `meta.pagination` (`page`, `page_size`, `total_items`, `
 - **Workflow Automation (`/api/v1/workflows`):** `GET /actions/catalog`, `GET/POST /workflows`, `GET /workflows/{id}`, `POST /workflows/{id}/versions`, `PATCH /workflows/{id}/versions/{v}`, `GET /workflows/{id}/versions/{v}/validate`, `POST /workflows/{id}/versions/{v}/publish`, `POST /workflows/{id}/disable`, `POST /workflows/{id}/execute`, `GET /workflows/runs`, `POST /workflows/runs/{run_id}/cancel`, `GET /workflows/approvals`, `POST /workflows/approvals/{id}/decide`.
 - **API & Webhook Hub (`/api/v1/integrations`):** `GET/POST /connectors`, `POST /connectors/{id}/disable`, `POST /connectors/{id}/execute`, `GET/POST /webhooks`, `GET /webhooks/deliveries`, `POST /webhooks/{id}/dispatch`, `POST /webhooks/in/{webhook_id}` (HMAC-SHA256 + `Idempotency-Key`).
 - **Marketplace & Providers (`/api/v1/marketplace`):** `GET /catalog`, `GET/POST /providers`, `POST /providers/{id}/approve`, `POST /providers/{id}/disable`, `POST /providers/{id}/health`, `POST /providers/{id}/trigger`.
+
+---
+
+## Aşama 7 Uç Noktaları (`/api/v1/whatsapp`, `/api/v1/voice`, `/api/v1/notifications`)
+
+- **WhatsApp Business Hub (`/api/v1/whatsapp`):** `GET/POST /accounts`, `GET/POST /templates`, `GET/POST /consents`, `GET /conversations`, `POST /conversations/{id}/handoff`, `GET /messages`, `POST /messages/send`, `POST /messages/{id}/approve`, `POST /messages/{id}/reject`, `POST /messages/{id}/retry`, `POST /simulate/inbound`, `GET /webhooks/{account_id}` (Meta `hub.challenge` doğrulama), `POST /webhooks/{account_id}` (Meta `X-Hub-Signature-256` HMAC olay alımı).
+- **Voice AI & Telephony (`/api/v1/voice`):** `GET/POST /sessions`, `GET /sessions/{id}`, `POST /sessions/{id}/consent`, `POST /sessions/{id}/transcribe-audio` (multipart yerel ses yükleme), `POST /sessions/{id}/turn`, `POST /sessions/{id}/approve-crm-activity`, `POST /sessions/{id}/handoff`, `POST /sessions/{id}/complete`.
+- **Notification Center (`/api/v1/notifications`):** `GET ""`, `POST /dispatch`, `POST /{id}/read`, `POST /read-all`, `GET/PUT /preferences`, `GET /deliveries`, `POST /deliveries/{id}/retry`.

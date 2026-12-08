@@ -112,3 +112,12 @@ erDiagram
 - **Modül 13 (API & Webhook Hub + Idempotency):** `api_connectors`, `webhook_endpoints`, `webhook_deliveries`, `idempotency_records`.
 - **Modül 27 (Automation Providers):** `automation_provider_connections`.
 - **Doğrulama:** `0001`–`0005` `upgrade head -> downgrade base -> upgrade head` yerel SQLite üzerinde doğrulandı; PostgreSQL 16 çalışma zamanı CI/PostgreSQL ortamına aittir.
+
+---
+
+## Aşama 7 Şema Eklentisi (`0006_stage7_communication_hub`)
+
+- **Modül 20 (Notification Center):** `notifications`, `notification_deliveries`, `notification_preferences`.
+- **Modül 11 (WhatsApp Business Hub):** `whatsapp_accounts`, `whatsapp_templates`, `whatsapp_consents`, `whatsapp_conversations`, `whatsapp_messages`.
+- **Modül 12 (Voice AI & Telephony):** `voice_sessions`, `voice_transcript_segments`.
+- **Doğrulama:** `0001`–`0006` `upgrade head -> downgrade base -> upgrade head` yerel SQLite (`sqlite+aiosqlite`) üzerinde doğrulandı; PostgreSQL 16 + `pgvector` uyumluluğu korunmuştur (yerel PostgreSQL çalışma zamanı kurulmamıştır).

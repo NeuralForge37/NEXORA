@@ -18,10 +18,13 @@ from app.modules.evaluations.models import EvalDataset
 from app.modules.integrations.models import APIConnector, WebhookEndpoint
 from app.modules.marketplace.models import AutomationProviderConnection
 from app.modules.mcp_gateway.models import MCPExposurePolicy, MCPServerRegistration
+from app.modules.notifications.models import Notification
 from app.modules.operations.models import OpsTask
 from app.modules.prompts.models import PromptTemplate
 from app.modules.rag.models import DocumentStatus, RAGDocument
 from app.modules.vault.models import VaultSecret
+from app.modules.voice.models import VoiceSession
+from app.modules.whatsapp.models import WhatsAppAccount
 from app.modules.workflows.models import AutomationWorkflow
 from app.modules.workspaces.models import Workspace, WorkspaceStatus
 
@@ -101,6 +104,8 @@ async def get_environment_status(
             "mcp_stdio_enabled": settings.mcp_stdio_enabled,
             "mcp_remote_allowed_hosts_count": len(settings.mcp_remote_allowed_hosts),
             "mcp_server_exposure_mode": settings.mcp_server_exposure_mode,
+            "whatsapp_external_enabled": settings.whatsapp_external_enabled,
+            "voice_external_telephony_enabled": settings.voice_external_telephony_enabled,
         },
         request_id=ctx.request_id,
         execution_mode=settings.default_execution_mode,
@@ -822,28 +827,118 @@ async def list_capability_catalog(
         },
         {
             "key": "whatsapp-business-assistant",
-            "title": "WhatsApp Business AI Channel",
+            "title": "WhatsApp Business Communication Hub",
             "category": "Messaging",
-            "business_problem": "Receive customer WhatsApp inquiries, qualify intent, and send human-approved responses.",
-            "expected_outcome": "Controlled WhatsApp support linked to CRM and Audit Trail.",
-            "stage_target": "Stage 7 (Planned)",
-            "status": "PLANNED_FOUNDATION_READY" if has_workspace else "NEEDS_WORKSPACE",
-            "availability_state": default_mode,
+            "business_problem": "Receive customer WhatsApp inquiries, verify Meta signatures, apply 24-hour/template/consent policies, and send human-approved AI responses.",
+            "expected_outcome": "Controlled Meta WhatsApp Cloud API hub linked to CRM, RAG, AI Agents, Notification Center, and hash-chained Audit Trail.",
+            "stage_target": "Stage 7 (SIMULATION Verified; External Cloud API Disabled by Default)",
+            "status": "ACTIVE" if has_workspace else "NEEDS_WORKSPACE",
+            "availability_state": "SIMULATION",
             "supported_modes": ["SIMULATION", "SANDBOX", "LIVE"],
-            "active_mode": default_mode,
-            "works_offline": False,
-            "route_path": None,
-            "required_permissions": ["workspaces:read", "vault:read_meta"],
-            "required_integrations": ["WhatsApp Business Cloud API"],
-            "configuration_requirements": ["Meta WhatsApp Sandbox/Live credentials in Vault"],
-            "limitations": ["Not yet operational in Stage 4; scheduled for Stage 7."],
+            "active_mode": "SIMULATION",
+            "works_offline": True,
+            "route_path": "/whatsapp",
+            "required_permissions": ["whatsapp:read", "whatsapp:manage", "whatsapp:send", "whatsapp:approve"],
+            "required_integrations": ["Meta WhatsApp Cloud API Adapter"],
+            "configuration_requirements": [
+                "External Meta Cloud API calls require WHATSAPP_EXTERNAL_ENABLED=true, Vault credentials, and graph.facebook.com allowlisting",
+                "Local SIMULATION mode verifies webhook HMAC, 24h window, templates, consent, AI handoff, and approvals offline",
+            ],
+            "limitations": [
+                "No live Meta WABA or phone number is provisioned; SANDBOX/LIVE calls are disabled by default.",
+            ],
             "prerequisites": [
                 {"label": "Active workspace created", "met": has_workspace},
-                {"label": "WhatsApp token stored in Vault (required for SANDBOX/LIVE)", "met": "whatsapp" in providers_in_vault},
+                {"label": "WhatsApp account configured", "met": (await db.scalar(select(func.count(WhatsAppAccount.id)).where(WhatsAppAccount.organization_id == ctx.organization_id)) or 0) > 0},
             ],
             "technical_details": {
-                "modules": ["Module 11: WhatsApp Business Hub", "Module 18: Audit Trail"],
-                "security": ["X-Hub-Signature-256 HMAC verification", "Prompt injection guardrails"],
+                "modules": ["Module 11: WhatsApp Business Hub", "Module 13: Idempotency", "Module 18: Audit Trail", "Module 20: Notification Center"],
+                "security": ["Meta X-Hub-Signature-256 HMAC", "24h window & template policy", "Opt-out enforcement", "PII redaction"],
+            },
+        },
+        {
+            "key": "voice-ai-telephony-ops",
+            "title": "Voice AI & Telephony Operations",
+            "category": "Voice & Telephony",
+            "business_problem": "Transcribe customer voice recordings safely with explicit consent, PII redaction, intent extraction, summarization, and human-approved CRM logging.",
+            "expected_outcome": "Provider-independent STT/TTS/Telephony pipeline with consent gating, automatic PII scrubbing, AI response drafts, and human handoff.",
+            "stage_target": "Stage 7 (Local Audio & SIMULATION Verified; Live Telephony Disabled)",
+            "status": "ACTIVE" if has_workspace else "NEEDS_WORKSPACE",
+            "availability_state": "SIMULATION",
+            "supported_modes": ["SIMULATION", "SANDBOX", "LIVE"],
+            "active_mode": "SIMULATION",
+            "works_offline": True,
+            "route_path": "/voice",
+            "required_permissions": ["voice:read", "voice:use", "voice:manage"],
+            "required_integrations": ["SimulationSTTAdapter", "SimulationTTSAdapter", "SimulationTelephonyAdapter"],
+            "configuration_requirements": [
+                "Explicit caller consent is required before transcription or AI analysis",
+                "Live PSTN/SIP telephony is disabled by default (VOICE_EXTERNAL_TELEPHONY_ENABLED=false)",
+            ],
+            "limitations": [
+                "Local audio upload and deterministic simulation only; no real phone numbers or paid telephony calls.",
+            ],
+            "prerequisites": [
+                {"label": "Active workspace created", "met": has_workspace},
+                {"label": "At least one voice session created", "met": (await db.scalar(select(func.count(VoiceSession.id)).where(VoiceSession.organization_id == ctx.organization_id)) or 0) > 0},
+            ],
+            "technical_details": {
+                "modules": ["Module 12: Voice AI & Telephony Operations", "Module 2: CRM", "Module 20: Notification Center"],
+                "security": ["Mandatory consent gate", "Magic-byte audio validation", "Automatic PII redaction", "Human-approved CRM logging"],
+            },
+        },
+        {
+            "key": "omnichannel-notification-center",
+            "title": "Omnichannel Notification Center",
+            "category": "Operations & Alerts",
+            "business_problem": "Deliver operational, workflow, WhatsApp approval, and voice handoff alerts across in-app, webhook, email, and communication channels with preferences and retries.",
+            "expected_outcome": "Unified tenant- and user-scoped notification inbox wired directly to Stage 6 emit_notification_event and Stage 7 communication workflows.",
+            "stage_target": "Stage 7 (In-App, Webhook & SIMULATION Email/WhatsApp Operational)",
+            "status": "ACTIVE",
+            "availability_state": "SIMULATION",
+            "supported_modes": ["SIMULATION", "LOCAL", "SANDBOX", "LIVE"],
+            "active_mode": "LOCAL",
+            "works_offline": True,
+            "route_path": "/notifications",
+            "required_permissions": ["notifications:read", "notifications:write", "notifications:manage"],
+            "required_integrations": ["In-App Inbox", "Stage 6 Outbound Webhooks", "SimulationEmailAdapter", "WhatsApp Hub"],
+            "configuration_requirements": [
+                "Users can configure channel opt-ins and muted categories in Notification Preferences",
+                "Outbound email uses SimulationEmailAdapter locally (no live SMTP credentials configured)",
+            ],
+            "limitations": [
+                "Live SMTP email delivery is not enabled locally; email notifications run in SIMULATION mode.",
+            ],
+            "prerequisites": [
+                {"label": "Active workspace created", "met": has_workspace},
+                {"label": "Notifications emitted in organization", "met": (await db.scalar(select(func.count(Notification.id)).where(Notification.organization_id == ctx.organization_id)) or 0) > 0},
+            ],
+            "technical_details": {
+                "modules": ["Module 20: Omnichannel Notification Center", "Module 10: Workflow Automation Center"],
+                "security": ["Per-user inbox isolation", "PII redaction", "Bounded retry cap", "Audit trail"],
+            },
+        },
+        {
+            "key": "nexora-ai-reliability-lab",
+            "title": "NEXORA AI Reliability Lab",
+            "category": "AI Reliability & Security",
+            "business_problem": "Continuously test AI agent reliability, hallucination/groundedness, prompt injection resistance, unauthorized tool execution, data leakage, and workflow failure recovery.",
+            "expected_outcome": "Modular, evidence-based reliability evaluation suite reusable across AI Agents, MCP Gateway, Workflows, and Integrations.",
+            "stage_target": "Planned (Architecture Blueprint Recorded in Stage 7; Target Stages 8-10)",
+            "status": "PLANNED_ARCHITECTURE_DEFINED",
+            "availability_state": "PLANNED",
+            "supported_modes": ["SIMULATION", "SANDBOX"],
+            "active_mode": "PLANNED",
+            "works_offline": True,
+            "route_path": None,
+            "required_permissions": ["evals:read", "evals:run", "audit:read"],
+            "required_integrations": ["AI Agent Engine", "AI Evaluation", "MCP Gateway", "Workflow Center", "Security Testing"],
+            "configuration_requirements": ["Scheduled for future implementation; see docs/architecture/NEXORA_AI_RELIABILITY_LAB_BLUEPRINT.md"],
+            "limitations": ["Architectural blueprint only in Stage 7; not yet executable."],
+            "prerequisites": [{"label": "Architecture blueprint recorded", "met": True}],
+            "technical_details": {
+                "modules": ["Module 28 (Planned): NEXORA AI Reliability Lab"],
+                "blueprint": "docs/architecture/NEXORA_AI_RELIABILITY_LAB_BLUEPRINT.md",
             },
         },
     ]

@@ -22,10 +22,13 @@ from app.modules.evaluations import models as _eval_models  # noqa: F401
 from app.modules.integrations import models as _integrations_models  # noqa: F401
 from app.modules.marketplace import models as _marketplace_models  # noqa: F401
 from app.modules.mcp_gateway import models as _mcp_models  # noqa: F401
+from app.modules.notifications import models as _notification_models  # noqa: F401
 from app.modules.operations import models as _ops_models  # noqa: F401
 from app.modules.prompts import models as _prompt_models  # noqa: F401
 from app.modules.rag import models as _rag_models  # noqa: F401
 from app.modules.vault import models as _vault_models  # noqa: F401
+from app.modules.voice import models as _voice_models  # noqa: F401
+from app.modules.whatsapp import models as _whatsapp_models  # noqa: F401
 from app.modules.workflows import models as _workflow_models  # noqa: F401
 from app.modules.workspaces import models as _workspace_models  # noqa: F401
 

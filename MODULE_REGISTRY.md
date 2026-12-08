@@ -378,6 +378,18 @@ flowchart LR
 9. **Test Senaryoları:** Bağlayıcı yapılandırma, Vault referanssız `LIVE` mod engelleme, sağlık testi.
 10. **Tamamlanma Kriterleri:** Tüm desteklenen bağlayıcılar gerçek adaptörlerle eşleşir ve modunu dürüstçe gösterir.
 
+### Modül 28: NEXORA AI Reliability Lab *(Planlanan Birinci Sınıf Modül — Aşama 7 Mimari Kararı, Hedef Aşama: 8–10)*
+1. **Amacı ve Kullanıcı Senaryoları:** NEXORA'nın AI İş Otomasyonu, Güvenlik ve Güvenilirlik Platformu vizyonu doğrultusunda; AI ajan güvenilirliği, model çıktı kalitesi, halüsinasyon/kaynak bağlılığı (groundedness), prompt injection direnci, yetkisiz araç çalıştırma engelleme, veri sızıntısı (PII/Vault/çapraz tenant), iş akışı hata/kurtarma, entegrasyon kararlılığı, gecikme/token/maliyet regresyonu ve kanıta dayalı değerlendirme raporlarının sistematik olarak üretilmesi.
+2. **Frontend Ekranları *(Planlanan)*:** `ReliabilityLabPage` (Senaryo Koşucusu, Regresyon Fark Matrisi, Kanıt Raporu Görüntüleyici & Dışa Aktarım).
+3. **Backend Servisleri *(Planlanan, Bağımsız Yeniden Kullanılabilir Çekirdek)*:** `ReliabilityScenarioRunner`, `ReliabilityScorerRegistry`, `EvidenceReportBuilder` (yalnızca tip güvenli `Protocol` arayüzlerine bağımlı) + `targets/` altında ince NEXORA modül adaptörleri.
+4. **API Endpointleri *(Planlanan)*:** `CRUD /api/v1/reliability-lab/suites`, `POST /api/v1/reliability-lab/runs`, `GET /api/v1/reliability-lab/runs/{id}/report`, `POST /api/v1/reliability-lab/compare`.
+5. **Veritabanı Tabloları *(Planlanan)*:** `reliability_suites`, `reliability_runs`, `reliability_findings`, `reliability_reports`.
+6. **Yetkilendirme Kuralları:** `reliability_lab:read`, `reliability_lab:run` (`SIMULATION` varsayılan); `reliability_lab:run_external` (`SANDBOX`/`LIVE` için açık yönetici onayı gerekir).
+7. **Bağımlı Modüller & Entegrasyon Noktaları:** 5 (AI Agent Engine), 6 (RAG Knowledge), 7 (Prompt Studio), 8 (AI Evaluation), 9 (MCP Gateway), 10 (Workflow Center), 11/12/20 (Communication Hub), 13 (API/Webhook Hub), 18 (Audit Trail), 22 (Security Testing), 25 (Business Intelligence).
+8. **Hata Yönetimi:** Tüm test koşuları varsayılan `SIMULATION` yalıtımında çalışır, tenant iş verilerini değiştirmez; her rapor `SIMULATION`/`SANDBOX`/`LIVE` etiketi ve veri seti hash'i taşır.
+9. **Test Senaryoları:** Prompt injection paketi, MCP yetkisiz araç & onay replay testi, PII/secret sızıntı taraması, iş akışı hata/idempotency fırtınası ve regresyon kapısı eşik testi.
+10. **Tamamlanma Kriterleri:** Ayrıntılı mimari sınırlar, faz planı ve kabul kriterleri `docs/architecture/NEXORA_AI_RELIABILITY_LAB_BLUEPRINT.md` belgesinde tanımlanmıştır.
+
 ---
 
 ## 30 CV & İş Başvurusu Beceri Kanıtı Matrisi

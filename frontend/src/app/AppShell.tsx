@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Bell,
   BookOpen,
   Bot,
   Boxes,
@@ -13,6 +14,8 @@ import {
   KeyRound,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
+  PhoneCall,
   Plug,
   ScrollText,
   Settings,
@@ -137,6 +140,27 @@ export function AppShell() {
             <NavLink to="/marketplace" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
               <Store size={17} />
               <span>Marketplace</span>
+            </NavLink>
+          )}
+
+          {hasPermission("whatsapp:read") && (
+            <NavLink to="/whatsapp" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <MessageSquare size={17} />
+              <span>WhatsApp Hub</span>
+            </NavLink>
+          )}
+
+          {hasPermission("voice:read") && (
+            <NavLink to="/voice" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <PhoneCall size={17} />
+              <span>Voice Ops</span>
+            </NavLink>
+          )}
+
+          {hasPermission("notifications:read") && (
+            <NavLink to="/notifications" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <Bell size={17} />
+              <span>Notifications</span>
             </NavLink>
           )}
 

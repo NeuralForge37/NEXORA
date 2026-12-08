@@ -68,3 +68,13 @@ Bir aşamanın tamamlanması için:
 - **Statik & Güvenlik Analizi:** `ruff check app tests` (0 hata), `mypy app` (115 dosya, 0 hata), `bandit -r app -q` (0 bulgu), CI YAML & gizli anahtar taraması temiz.
 - **Frontend:** `tsc --noEmit` (0 hata), `eslint .` (0 hata), `vitest run` (14/14 test / 5 dosya), `vite build` başarılı.
 - **Dürüstlük Sınırı:** Harici n8n/Make/Zapier hesaplarına, ücretli API'lere veya PostgreSQL 16 sunucusuna yerel ortamda bağlantı kurulmamıştır; tüm dış sağlayıcı testleri açıkça etiketli `SIMULATION` veya `httpx.MockTransport` ile yürütülmüştür.
+
+
+---
+
+## Aşama 7 Doğrulanmış Test Kapsamı
+
+- **Backend (`pytest` — 56/56 Geçti, SQLite `sqlite+aiosqlite`, tümü `SIMULATION` sınıflı):** `test_whatsapp_hub.py` (Meta `hub.challenge`, `X-Hub-Signature-256` HMAC, replay koruması, eşzamanlı `asyncio.gather` `wamid` tekilleştirme, 24 saat penceresi, şablonlar, pazarlama rızası, `STOP` opt-out, retry), `test_voice_ops.py` (rıza kapısı, magic-byte `.wav` güvenlik denetimi, otomatik PII maskeleme, niyet/özet, onaylı CRM aktivitesi, insan devri, çapraz tenant izolasyonu), `test_notifications.py` (tercihler, susturulmuş kategoriler, PII maskeleme, retry, çapraz kullanıcı/tenant izolasyonu ve Aşama 6 `emit_notification_event` köprüsü), `test_stage7_e2e_communication.py` (`genai.Client` kapalı tam iletişim akışı + hash-zinciri doğrulaması), `test_migrations.py` (`0001`–`0006` round-trip) ve tüm Aşama 2–6 regresyon testleri.
+- **Statik & Güvenlik Analizi:** `ruff check app tests` (0 hata), `mypy app` (133 dosya, 0 hata), `bandit -r app -q` (0 bulgu), gizli anahtar taraması ve ASGI `/api/v1/health/live` duman testi temiz.
+- **Frontend:** `tsc --noEmit` (0 hata), `eslint .` (0 hata), `vitest run` (17/17 test / 6 dosya), `vite build` başarılı.
+- **Dürüstlük Sınırı:** Yerel ortamda gerçek Meta WABA/telefon numarası, canlı PSTN/SIP telefon hizmeti, canlı SMTP veya PostgreSQL 16 çalışma zamanı doğrulanmamıştır; `SANDBOX` ve `LIVE` testleri harici hesaplar onaylanana kadar çalıştırılmamıştır.

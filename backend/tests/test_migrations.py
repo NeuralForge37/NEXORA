@@ -89,6 +89,16 @@ def test_alembic_upgrade_downgrade_roundtrip(tmp_path: pathlib.Path) -> None:
         "webhook_deliveries",
         "idempotency_records",
         "automation_provider_connections",
+        "notifications",
+        "notification_deliveries",
+        "notification_preferences",
+        "whatsapp_accounts",
+        "whatsapp_templates",
+        "whatsapp_consents",
+        "whatsapp_conversations",
+        "whatsapp_messages",
+        "voice_sessions",
+        "voice_transcript_segments",
         "alembic_version",
     }
     assert expected.issubset(tables)

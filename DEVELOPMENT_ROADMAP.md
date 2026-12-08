@@ -91,3 +91,12 @@ Her aşama, giriş ve çıkış kabul kriterleri doğrulanmadan bir sonraki aşa
 
 - Modül 10 (Workflow Automation Center), Modül 13 (API & Signed Webhook Hub + Idempotency) ve Modül 27 (Integration Marketplace & n8n/Make/Zapier Adaptörleri) tamamlandı; 50/50 backend ve 14/14 frontend testiyle doğrulandı.
 - **Sonraki Aşama:** Aşama 7 — Communication Integrations (Modül 11: WhatsApp Business Hub, Modül 12: Voice AI, Modül 20: Notification Center).
+
+
+---
+
+## Aşama 7 Tamamlanma Notu & Gelecek Mimari Kararı (2026-12-08)
+
+- **Tamamlanan Kapsam:** Modül 11 (WhatsApp Business Communication Hub + Meta Cloud API adaptörü), Modül 12 (Voice AI & Telephony Operations — rıza/PII/yerel ses/onaylı CRM) ve Modül 20 (Omnichannel Notification Center + Aşama 6 `emit_notification_event` bağlantısı) `SIMULATION` varsayılanıyla tamamlandı; **56/56** SQLite backend pytest, **17/17** frontend Vitest, Alembic `0001`–`0006` round-trip, `ruff`, `mypy` (133 dosya) ve `bandit` ile doğrulandı.
+- **Gelecek Birinci Sınıf Modül Kararı — Modül 28 (`NEXORA AI Reliability Lab`):** NEXORA'yı bir AI İş Otomasyonu, Güvenlik ve Güvenilirlik Platformuna dönüştürmek üzere modüler ve ileride bağımsız yeniden kullanılabilir `NEXORA AI Reliability Lab` mimari planı (`docs/architecture/NEXORA_AI_RELIABILITY_LAB_BLUEPRINT.md`) kaydedildi. Uygulama fazları Aşama 8 (adversarial/güvenlik/MCP/injection/sızıntı kapısı), Aşama 9 (iş akışı hata/kurtarma, groundedness, gecikme/token/maliyet regresyonu) ve Aşama 10 (UI + bağımsız CLI doğrulaması) içine kademeli olarak yerleştirilmiştir.
+- **Sonraki Aşama:** Aşama 8 — Security Testing Center, Full Human Approval Center & AI Reliability Lab Phase RL-1 (Modül 16 tam sürüm, Modül 22, Modül 28 Faz RL-1).

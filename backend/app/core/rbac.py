@@ -104,6 +104,17 @@ class Permission(StrEnum):
     INTEGRATIONS_DISABLE = "integrations:disable"
     MARKETPLACE_READ = "marketplace:read"
     PROVIDERS_MANAGE = "providers:manage"
+    # Stage 7: Communication Integrations (WhatsApp Hub, Voice AI, Notification Center)
+    WHATSAPP_READ = "whatsapp:read"
+    WHATSAPP_MANAGE = "whatsapp:manage"
+    WHATSAPP_SEND = "whatsapp:send"
+    WHATSAPP_APPROVE = "whatsapp:approve"
+    VOICE_READ = "voice:read"
+    VOICE_USE = "voice:use"
+    VOICE_MANAGE = "voice:manage"
+    NOTIFICATIONS_READ = "notifications:read"
+    NOTIFICATIONS_WRITE = "notifications:write"
+    NOTIFICATIONS_MANAGE = "notifications:manage"
 
 
 ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
@@ -160,6 +171,16 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.INTEGRATIONS_REGISTER,
             Permission.INTEGRATIONS_DISABLE,
             Permission.MARKETPLACE_READ,
+            Permission.WHATSAPP_READ,
+            Permission.WHATSAPP_MANAGE,
+            Permission.WHATSAPP_SEND,
+            Permission.WHATSAPP_APPROVE,
+            Permission.VOICE_READ,
+            Permission.VOICE_USE,
+            Permission.VOICE_MANAGE,
+            Permission.NOTIFICATIONS_READ,
+            Permission.NOTIFICATIONS_WRITE,
+            Permission.NOTIFICATIONS_MANAGE,
         }
     ),
     RoleName.AI_ENGINEER: frozenset(
@@ -199,6 +220,12 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.WEBHOOKS_HISTORY_READ,
             Permission.INTEGRATIONS_REGISTER,
             Permission.MARKETPLACE_READ,
+            Permission.WHATSAPP_READ,
+            Permission.WHATSAPP_SEND,
+            Permission.VOICE_READ,
+            Permission.VOICE_USE,
+            Permission.NOTIFICATIONS_READ,
+            Permission.NOTIFICATIONS_WRITE,
         }
     ),
     RoleName.AGENT_OPERATOR: frozenset(
@@ -225,6 +252,12 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.CONNECTORS_READ,
             Permission.WEBHOOKS_HISTORY_READ,
             Permission.MARKETPLACE_READ,
+            Permission.WHATSAPP_READ,
+            Permission.WHATSAPP_SEND,
+            Permission.VOICE_READ,
+            Permission.VOICE_USE,
+            Permission.NOTIFICATIONS_READ,
+            Permission.NOTIFICATIONS_WRITE,
         }
     ),
     RoleName.AUDITOR: frozenset(
@@ -252,6 +285,10 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.CONNECTORS_READ,
             Permission.WEBHOOKS_HISTORY_READ,
             Permission.MARKETPLACE_READ,
+            Permission.WHATSAPP_READ,
+            Permission.VOICE_READ,
+            Permission.NOTIFICATIONS_READ,
+            Permission.NOTIFICATIONS_WRITE,
         }
     ),
     RoleName.VIEWER: frozenset(
@@ -269,6 +306,10 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.EVALS_READ,
             Permission.WORKFLOWS_READ,
             Permission.MARKETPLACE_READ,
+            Permission.WHATSAPP_READ,
+            Permission.VOICE_READ,
+            Permission.NOTIFICATIONS_READ,
+            Permission.NOTIFICATIONS_WRITE,
         }
     ),
 }

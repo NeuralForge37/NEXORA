@@ -3,12 +3,55 @@
 from __future__ import annotations
 
 import contextvars
+import hashlib
 import json
 import logging
+import re
 from datetime import UTC, datetime
 from typing import Any
 
 request_id_ctx: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
+
+_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+_CARD_RE = re.compile(r"\b(?:\d[ -]*?){13,19}\b")
+_PHONE_RE = re.compile(r"(?<!\w)(?:\+?\d[\d\s().-]{8,16}\d)(?!\w)")
+_NATIONAL_ID_RE = re.compile(r"\b\d{3}-\d{2}-\d{4}\b")
+
+
+def normalize_phone_digits(phone: str) -> str:
+    """Normalize a phone number to canonical digits (preserving leading + if present)."""
+    cleaned = (phone or "").strip()
+    digits = re.sub(r"\D", "", cleaned)
+    return f"+{digits}" if digits else ""
+
+
+def hash_pii_identifier(value: str) -> str:
+    """Return a deterministic SHA-256 hex digest for privacy-preserving lookup."""
+    normalized = (value or "").strip().lower()
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def mask_phone_number(phone: str) -> str:
+    """Mask phone number leaving only country prefix/first 2 chars and last 4 digits."""
+    norm = normalize_phone_digits(phone)
+    if not norm:
+        return "[REDACTED_PHONE]"
+    digits = norm.lstrip("+")
+    if len(digits) <= 4:
+        return "***" + digits[-2:]
+    return f"+{digits[:2]}{'*' * max(3, len(digits) - 6)}{digits[-4:]}"
+
+
+def redact_pii_text(text: str) -> tuple[str, bool]:
+    """Scrub common PII patterns (emails, phone numbers, card/SSN numbers) from free text."""
+    if not text:
+        return "", False
+    original = text
+    redacted = _EMAIL_RE.sub("[REDACTED_EMAIL]", text)
+    redacted = _NATIONAL_ID_RE.sub("[REDACTED_ID]", redacted)
+    redacted = _CARD_RE.sub("[REDACTED_CARD]", redacted)
+    redacted = _PHONE_RE.sub("[REDACTED_PHONE]", redacted)
+    return redacted, redacted != original
 
 SENSITIVE_KEY_MARKERS: tuple[str, ...] = (
     "password",

@@ -143,3 +143,10 @@ sequenceDiagram
 - **Profil 2 (`core`, Docker):** PostgreSQL 16 + pgvector + Backend + Frontend.
 - **Profil 3 (`automation`, Docker opt-in):** `core` + n8n Community Edition (sadece gerektiğinde açılır).
 - **Profil 4 (`observability`, Docker opt-in):** Ağır harici yığın yerine uygulama içi metrik/izleme ekranları (Modül 21) önceliklidir; harici collector yalnızca prod/CI'da etkinleştirilir.
+
+---
+
+## Aşama 7 İletişim Katmanı ve Gelecek Modüler Sınır: NEXORA AI Reliability Lab
+
+- **Modül 11 (`whatsapp`), Modül 12 (`voice`) ve Modül 20 (`notifications`):** Mevcut Modüler Monolit çekirdeği, AES-256-GCM Secrets Vault, Aşama 6 `IdempotencyService`, SSRF korumalı `execute_safe_http_request`, CRM, RAG, AI Agent Engine ve SHA-256 hash-zincirli `AuditService` üzerinde tekilleştirilmeden bütünleşir. Aşama 6 `emit_notification_event` eylemi doğrudan Modül 20 `NotificationService`'i çağırır.
+- **Gelecek Mimari Kararı — Modül 28 (`NEXORA AI Reliability Lab`):** NEXORA, ayrı depo açılmadan veya proje adı değiştirilmeden bir **AI İş Otomasyonu, Güvenlik ve Güvenilirlik Platformu** olarak evrilecektir. `NEXORA AI Reliability Lab` çekirdeği yalnızca tip güvenli Python `Protocol` arayüzlerine bağımlı tutularak hem NEXORA içi birinci sınıf modül hem de ileride bağımsız yeniden kullanılabilir değerlendirme motoru olarak konumlandırılmıştır (ayrıntı: `docs/architecture/NEXORA_AI_RELIABILITY_LAB_BLUEPRINT.md`).

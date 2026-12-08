@@ -1298,10 +1298,71 @@ class WorkflowService:
                     elif action_type == "human_approval_gate":
                         step_output = {"approved": True}
                     elif action_type == "emit_notification_event":
+                        from app.modules.notifications.models import (
+                            NotificationChannel,
+                            NotificationSeverity,
+                        )
+                        from app.modules.notifications.schemas import (
+                            NotificationDispatchRequest,
+                        )
+                        from app.modules.notifications.service import (
+                            NotificationService,
+                        )
+
+                        raw_channels = resolved_cfg.get("channels") or ["IN_APP"]
+                        parsed_channels = [
+                            NotificationChannel(str(ch).upper())
+                            for ch in raw_channels
+                            if str(ch).upper() in {c.value for c in NotificationChannel}
+                        ] or [NotificationChannel.IN_APP]
+                        raw_sev = str(resolved_cfg.get("severity", "INFO")).upper()
+                        sev = (
+                            NotificationSeverity(raw_sev)
+                            if raw_sev in {s.value for s in NotificationSeverity}
+                            else NotificationSeverity.INFO
+                        )
+                        notif_res = await NotificationService.emit_notification(
+                            db,
+                            ctx=ctx,
+                            payload=NotificationDispatchRequest(
+                                recipient_user_id=(
+                                    str(resolved_cfg["recipient_user_id"])
+                                    if resolved_cfg.get("recipient_user_id")
+                                    else None
+                                ),
+                                workspace_id=effective_ws,
+                                category=str(resolved_cfg.get("category", "WORKFLOW")),
+                                severity=sev,
+                                title=str(resolved_cfg.get("title", f"Workflow: {wf.name}")),
+                                body=str(resolved_cfg.get("message", "Workflow completed")),
+                                channels=parsed_channels,
+                                source_module="workflows",
+                                source_entity_type="automation_workflow_run",
+                                source_entity_id=run.id,
+                                webhook_endpoint_id=(
+                                    str(resolved_cfg["webhook_endpoint_id"])
+                                    if resolved_cfg.get("webhook_endpoint_id")
+                                    else None
+                                ),
+                                email_override=(
+                                    str(resolved_cfg["email_override"])
+                                    if resolved_cfg.get("email_override")
+                                    else None
+                                ),
+                            ),
+                            settings=settings,
+                            vault_cipher=vault_cipher,
+                            transport_override=http_transport_override,
+                            commit=False,
+                        )
                         step_output = {
+                            "notification_id": notif_res.id,
                             "notified_internal": True,
-                            "channel": "INTERNAL_SIMULATION_LOG",
-                            "message": str(resolved_cfg.get("message", "Workflow completed")),
+                            "channels": [d.channel for d in notif_res.deliveries],
+                            "delivery_statuses": {
+                                d.channel: d.status for d in notif_res.deliveries
+                            },
+                            "message": notif_res.body,
                         }
                 except (AppError, KeyError, ValueError, RuntimeError) as exc:
                     err_text = str(getattr(exc, "detail", exc))[:400]

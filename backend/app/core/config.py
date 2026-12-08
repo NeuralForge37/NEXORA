@@ -80,6 +80,16 @@ class Settings(BaseSettings):
     connector_max_response_bytes: int = Field(default=65536, ge=1024, le=1024 * 1024)
     external_automation_providers_enabled: bool = False
 
+    # Stage 7: Communication Integrations (WhatsApp Hub, Voice AI, Notification Center)
+    whatsapp_api_version: str = "v20.0"
+    whatsapp_webhook_max_body_bytes: int = Field(default=262144, ge=1024, le=2 * 1024 * 1024)
+    whatsapp_rate_limit_max_requests: int = Field(default=60, ge=1, le=1000)
+    whatsapp_rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
+    whatsapp_external_enabled: bool = False
+    voice_max_audio_bytes: int = Field(default=2 * 1024 * 1024, ge=1024, le=10 * 1024 * 1024)
+    voice_external_telephony_enabled: bool = False
+    notification_webhook_max_retries: int = Field(default=2, ge=0, le=5)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _parse_cors_origins(cls, value: object) -> list[str]:

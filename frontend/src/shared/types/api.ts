@@ -984,3 +984,170 @@ export interface ProviderConnection {
   last_error_summary: string | null;
   created_at: string;
 }
+
+// Stage 7: WhatsApp Business Hub, Voice AI, Omnichannel Notification Center
+export interface WhatsAppAccount {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  name: string;
+  phone_number_id: string;
+  waba_id: string;
+  display_phone_number: string;
+  environment_mode: ExecutionMode;
+  api_version: string;
+  has_access_token_secret: boolean;
+  has_app_secret: boolean;
+  has_verify_token_secret: boolean;
+  default_agent_id: string | null;
+  auto_reply_enabled: boolean;
+  require_approval_for_outbound: boolean;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WhatsAppTemplate {
+  id: string;
+  account_id: string;
+  name: string;
+  language_code: string;
+  category: "UTILITY" | "MARKETING" | "AUTHENTICATION";
+  body_template: string;
+  placeholder_count: number;
+  approval_status: "APPROVED" | "PENDING" | "REJECTED";
+  created_at: string;
+}
+
+export interface WhatsAppConsent {
+  id: string;
+  phone_masked: string;
+  crm_contact_id: string | null;
+  service_opt_in: boolean;
+  marketing_opt_in: boolean;
+  opted_out: boolean;
+  consent_source: string;
+  recorded_at: string;
+  updated_at: string;
+}
+
+export interface WhatsAppConversation {
+  id: string;
+  account_id: string;
+  wa_id_masked: string;
+  customer_display_name: string;
+  crm_contact_id: string | null;
+  status: string;
+  last_inbound_at: string | null;
+  window_expires_at: string | null;
+  window_active: boolean;
+  assigned_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WhatsAppMessage {
+  id: string;
+  conversation_id: string;
+  account_id: string;
+  external_message_id: string | null;
+  direction: "INBOUND" | "OUTBOUND";
+  message_type: string;
+  body_text: string;
+  template_name: string | null;
+  status: string;
+  execution_mode: ExecutionMode;
+  requires_approval: boolean;
+  approved_by: string | null;
+  approved_at: string | null;
+  rejection_reason: string | null;
+  retry_count: number;
+  error_message: string | null;
+  ai_execution_id: string | null;
+  created_at: string;
+}
+
+export interface VoiceTranscriptSegment {
+  id: string;
+  session_id: string;
+  sequence_number: number;
+  speaker: "CALLER" | "AGENT" | "SYSTEM";
+  raw_text_redacted: string;
+  audio_filename: string | null;
+  audio_content_type: string | null;
+  audio_bytes_size: number;
+  confidence_score: number;
+  stt_provider: string;
+  created_at: string;
+}
+
+export interface VoiceSession {
+  id: string;
+  session_ref: string;
+  direction: string;
+  channel_mode: ExecutionMode;
+  provider_name: string;
+  caller_masked: string;
+  crm_contact_id: string | null;
+  agent_id: string | null;
+  status: string;
+  consent_recorded: boolean;
+  consent_timestamp: string | null;
+  pii_redacted: boolean;
+  detected_intent: string | null;
+  summary_text: string;
+  ai_response_draft: string;
+  crm_activity_id: string | null;
+  crm_activity_approved: boolean;
+  handoff_reason: string | null;
+  handoff_assigned_user_id: string | null;
+  error_message: string | null;
+  created_at: string;
+  segments: VoiceTranscriptSegment[];
+}
+
+export interface NotificationDelivery {
+  id: string;
+  notification_id: string;
+  channel: "IN_APP" | "WEBHOOK" | "EMAIL" | "WHATSAPP" | "VOICE_ALERT";
+  target_address: string;
+  execution_mode: ExecutionMode;
+  status: string;
+  attempt_count: number;
+  max_attempts: number;
+  last_error: string | null;
+  provider_message_id: string | null;
+  delivered_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  recipient_user_id: string;
+  category: string;
+  severity: "INFO" | "WARNING" | "HIGH" | "CRITICAL";
+  title: string;
+  body: string;
+  source_module: string;
+  source_entity_type: string | null;
+  source_entity_id: string | null;
+  is_read: boolean;
+  read_at: string | null;
+  created_at: string;
+  deliveries: NotificationDelivery[];
+}
+
+export interface NotificationPreference {
+  id: string;
+  user_id: string;
+  in_app_enabled: boolean;
+  webhook_enabled: boolean;
+  email_enabled: boolean;
+  whatsapp_enabled: boolean;
+  voice_alerts_enabled: boolean;
+  webhook_endpoint_id: string | null;
+  email_address: string | null;
+  whatsapp_phone_masked: string | null;
+  muted_categories: string[];
+  updated_at: string;
+}

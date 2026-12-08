@@ -14,12 +14,15 @@ import { EvaluationsPage } from "./modules/evaluations/EvaluationsPage";
 import { IntegrationsHubPage } from "./modules/integrations/IntegrationsHubPage";
 import { MarketplacePage } from "./modules/marketplace/MarketplacePage";
 import { MCPGatewayPage } from "./modules/mcp_gateway/MCPGatewayPage";
+import { NotificationsPage } from "./modules/notifications/NotificationsPage";
 import { OperationsPage } from "./modules/operations/OperationsPage";
 import { PromptStudioPage } from "./modules/prompts/PromptStudioPage";
 import { KnowledgePage } from "./modules/rag/KnowledgePage";
 import { ReportsPage } from "./modules/reports/ReportsPage";
 import { SettingsPage } from "./modules/settings/SettingsPage";
 import { VaultPage } from "./modules/vault/VaultPage";
+import { VoiceOpsPage } from "./modules/voice/VoiceOpsPage";
+import { WhatsAppHubPage } from "./modules/whatsapp/WhatsAppHubPage";
 import { WorkflowsPage } from "./modules/workflows/WorkflowsPage";
 import { WorkspacesPage } from "./modules/workspaces/WorkspacesPage";
 
@@ -54,6 +57,9 @@ export function App() {
             <Route path="workflows" element={<WorkflowsPage />} />
             <Route path="integrations" element={<IntegrationsHubPage />} />
             <Route path="marketplace" element={<MarketplacePage />} />
+            <Route path="whatsapp" element={<WhatsAppHubPage />} />
+            <Route path="voice" element={<VoiceOpsPage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route path="workspaces" element={<WorkspacesPage />} />
             <Route path="vault" element={<VaultPage />} />
             <Route path="audit" element={<AuditPage />} />

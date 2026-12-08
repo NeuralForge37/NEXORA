@@ -66,3 +66,12 @@ Güvenlik NEXORA'ya sonradan yamalanan bir eklenti değil, tüm 27 modülün tas
 - **İş Akışı Güvenliği:** Keyfi Python/shell/SQL/dosya çalıştırma ve `eval`/`exec` yasaktır; yalnızca izinli 12 eylem ve yapısal koşul AST'si kabul edilir; yayınlanmış sürümler değişmezdir (`409`), ortam yükseltme (`SIMULATION`→`LIVE`) engellenir (`403`), döngüsel grafikler DFS ile reddedilir (`422`).
 - **API Bağlayıcı Güvenliği:** URL query string'de gizli anahtar yasaktır; yalnızca Vault destekli başlık kimlik doğrulaması (`API_KEY_VAULT`/`BEARER_VAULT`), HTTPS + `CONNECTOR_ALLOWED_HOSTS` + istek anı DNS/SSRF/özel-IP/cloud-metadata engellemesi, `verify=True` TLS, redirect engeli ve boyut/zaman aşımı sınırları uygulanır.
 - **Webhook & Idempotency Güvenliği:** Sabit zamanlı `HMAC-SHA256` doğrulama, `±300s` replay penceresi, `256 KB` gövde sınırı, zorunlu `application/json` ve `Idempotency-Key`; eşzamanlı kopya teslimatlar `DUPLICATE` olarak tekilleştirilir, farklı gövdeyle aynı anahtar `409 Conflict` döner.
+
+---
+
+## Aşama 7 İletişim ve Veri Gizliliği Sertleştirmesi
+
+- **Meta WhatsApp Cloud API Güvenliği:** `GET` webhook challenge sabit zamanlı `hub.verify_token` doğrulaması; `POST` webhook gövdelerinde Vault tabanlı `app_secret` ile sabit zamanlı `X-Hub-Signature-256` (`sha256=<hex>`) doğrulaması, `256 KB` boyut sınırı, hız sınırlaması, `±300s` replay koruması ve Aşama 6 `IdempotencyService` tabanlı `wamid` tekilleştirme.
+- **24 Saatlik Pencere, Onay ve Opt-Out Politikası:** Meta 24 saatlik müşteri hizmetleri penceresi dışında serbest metin gönderimi `422` ile engellenir (yalnızca onaylı şablon izinli); pazarlama şablonları `marketing_opt_in` gerektirir; `STOP` gönderen veya opt-out işaretli alıcılara çıkış `403` ile durdurulur; hassas/yüksek etkili yanıtlar insan onayına (`PENDING_APPROVAL`) düşer.
+- **Ses (Voice AI) Rıza, Dosya ve PII Koruması:** Açık kayıt/AI rızası (`consent_recorded=true`) olmadan transkripsiyon `403` ile reddedilir; yüklenen ses dosyaları uzantı, boyut (`2 MB`) ve magic-byte (`RIFF/WAVE`, `ID3`/`MPEG`, `OggS`, `MZ`/`ELF` reddi) denetiminden geçer; e-posta, telefon, kart ve kimlik kalıpları veritabanı ve audit kaydından önce `[REDACTED_*]` ile maskelenir; CRM aktivitesi yalnızca açık insan onayıyla yazılır.
+- **Harici Sağlayıcı Kapıları:** `WHATSAPP_EXTERNAL_ENABLED=false` ve `VOICE_EXTERNAL_TELEPHONY_ENABLED=false` varsayılan kapalıdır; hiçbir erişim belirteci API yanıtlarında veya loglarda açığa çıkmaz.

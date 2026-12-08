@@ -4,6 +4,16 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) ve [Semantic V
 
 ---
 
+## [0.7.0-stage7] - 2026-12-08
+
+### Added (Aşama 7 — Communication Integrations & AI Reliability Lab Blueprint)
+- **Modül 11 — WhatsApp Business Communication Hub:** Sağlayıcıdan bağımsız adaptör arayüzü + resmi Meta Cloud API sözleşmesine uyumlu `MetaWhatsAppCloudAdapter` (`SIMULATION` varsayılan, `SANDBOX`/`LIVE` için `WHATSAPP_EXTERNAL_ENABLED=false` kapısı), Vault destekli `hub.challenge` GET doğrulaması ve `X-Hub-Signature-256` POST HMAC doğrulaması, replay penceresi, hız/boyut sınırları, Aşama 6 `IdempotencyService` ile eşzamanlı `wamid` tekilleştirme, 24 saatlik müşteri penceresi & onaylı şablon politikası, opt-out (`STOP`) engellemesi, CRM eşleştirme & aktivite kaydı, RAG + AI Agent entegrasyonu, insan onayı kuyruğu (`PENDING_APPROVAL`), teslimat durumu ilerlemesi (`sent`→`delivered`→`read`/`failed`) ve sınırlı yeniden deneme.
+- **Modül 12 — Voice AI & Telephony Operations:** Değiştirilebilir `STTProvider`/`TTSProvider`/`TelephonyProvider` adaptörleri (`SimulationSTTAdapter`, `SimulationTTSAdapter`, `SimulationTelephonyAdapter`), zorunlu rıza kapısı (`403`), magic-byte ve boyut doğrulamalı yerel ses dosyası (`.wav`/`.mp3`/`.ogg`/`.txt`) transkripsiyonu, otomatik PII maskeleme (`[REDACTED_*]`), niyet çıkarımı, özetleme, AI yanıt taslağı, insan onaylı CRM `CALL` aktivitesi kaydı ve insan devri (`VOICE_ALERT` bildirimiyle).
+- **Modül 20 — Omnichannel Notification Center:** Uygulama içi, Aşama 6 giden webhook, `SIMULATION` e-posta, WhatsApp ve ses uyarısı kanalları; okundu/okunmadı durumu, teslimat ve sınırlı yeniden deneme günlüğü, kullanıcı kanal tercihleri ve susturulmuş kategoriler; Aşama 6 `emit_notification_event` iş akışı eylemi doğrudan Modül 20'ye bağlandı.
+- **Gelecek Mimari Kararı — Modül 28 (`NEXORA AI Reliability Lab`):** Birinci sınıf planlanan modül olarak `MODULE_REGISTRY.md`, `ARCHITECTURE.md`, `DEVELOPMENT_ROADMAP.md`, Capability Catalog ve `docs/architecture/NEXORA_AI_RELIABILITY_LAB_BLUEPRINT.md` belgelerine kaydedildi.
+- **Alembic Migrasyonu `0006_stage7_communication_hub`:** 10 yeni tablo (`notifications`, `notification_deliveries`, `notification_preferences`, `whatsapp_accounts`, `whatsapp_templates`, `whatsapp_consents`, `whatsapp_conversations`, `whatsapp_messages`, `voice_sessions`, `voice_transcript_segments`).
+- **Frontend & Kılavuz:** `/whatsapp`, `/voice`, `/notifications` React + TypeScript ekranları, `stage7Communication.test.ts` ve `docs/user-guide/STAGE7_COMMUNICATION_GUIDE.md`.
+
 ## [0.6.0-stage6] - 2026-12-08
 
 ### Added (Aşama 6 — Workflow Automation, API & Webhook Hub, Integration Marketplace)
