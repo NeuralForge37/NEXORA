@@ -1,0 +1,39 @@
+# SECURITY_STANDARDS.md — NEXORA Güvenlik Standartları
+
+Güvenlik NEXORA'ya sonradan yamalanan bir eklenti değil, tüm 27 modülün tasarımında zorunlu temel katmandır.
+
+---
+
+## 1. 20 Zorunlu Güvenlik Kontrolü Uygulama Standardı
+
+1. **Authentication:** Parolalar **Argon2id** ile özetlenir. JWT erişim token'ları kısa ömürlüdür (15 dk); yenileme token'ları kriptografik rastgele üretilir ve veritabanında SHA-256 hash olarak tutulur.
+2. **Role-Based Access Control (RBAC):** Varsayılan kapalı (deny-by-default). Roller: `SUPER_ADMIN`, `TENANT_ADMIN`, `OPS_MANAGER`, `AI_ENGINEER`, `AGENT_OPERATOR`, `AUDITOR`, `VIEWER`. Endpoint'ler rol adına değil `resource:action` izinlerine bağlanır.
+3. **Tenant Isolation:** Her tenant-kapsamlı repository sorgusu zorunlu `tenant_id` filtresi alır; çapraz tenant erişim girişimleri `403/404` ile reddedilir ve güvenlik testleriyle doğrulanır.
+4. **Güvenli Oturum Yönetimi:** Refresh token rotation uygulanır; aynı refresh token tekrar kullanılırsa tüm token ailesi iptal edilir (replay detection). Başarısız girişlerde kademeli gecikme/kilitleme uygulanır.
+5. **OAuth ve Token Güvenliği:** Harici OAuth akışlarında `PKCE (S256)` ve tek kullanımlık `state` nonce zorunludur. OAuth token'ları düz metin kaydedilmez; Secrets Vault üzerinden şifrelenir.
+6. **Secrets Vault (Modül 15):** Envelope encryption (Fernet / AES-256-GCM + ortam değişkenindeki `VAULT_MASTER_KEY`). UI ve API cevaplarında yalnızca maskelenmiş önizleme (`sk-...9a2f`) döner.
+7. **Environment Variable Yönetimi:** `.env` gitignored'dır. `APP_ENV=production` iken varsayılan/zayıf `JWT_SECRET_KEY` veya `VAULT_MASTER_KEY` tespit edilirse uygulama başlamayı reddeder (fail-fast).
+8. **SQL Injection Koruması:** Yalnızca SQLAlchemy ORM ve parametreli sorgular kullanılır; string birleştirme ile SQL oluşturmak yasaktır.
+9. **XSS ve CSRF Koruması:** React otomatik kaçış mekanizması korunur; `dangerouslySetInnerHTML` yasaktır (gerekirse sıkı DOMPurify). CSP, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` başlıkları eklenir; çerez tabanlı akışlarda `SameSite=Lax/Strict` + CSRF token kullanılır.
+10. **SSRF Risk Kontrolü:** Kullanıcı/ajan kaynaklı her URL (webhook hedefleri, dış MCP URL'leri) istek öncesi doğrulanır: DNS çözümlemesi sonrası loopback (`127.0.0.0/8`, `::1`), RFC1918 özel ağlar (`10/8`, `172.16/12`, `192.168/16`), link-local ve bulut metadata IP'leri (`169.254.169.254`) engellenir; redirect takibi kapatılır.
+11. **Prompt Injection Savunması:** Sistem talimatı ile güvenilmeyen veri (doküman parçası, WhatsApp mesajı, web/webhook girdisi) açık ayırıcı bloklarla ayrılır. Girdi tarama katmanı bilinen jailbreak/talimat ele geçirme kalıplarını işaretler; LLM çıktıları JSON Schema ve araç izin politikası ile doğrulanır.
+12. **Dosya Yükleme Doğrulaması:** RAG yüklemelerinde dosya uzantısı + MIME türü + dosya başlık baytları (magic bytes) doğrulanır; boyut sınırı (varsayılan 10 MB) ve UUID dosya adı yeniden adlandırma uygulanır; dosyalar web kökü dışında saklanır.
+13. **API Rate Limiting:** IP, kullanıcı ve tenant bazlı istek kotaları; AI ve eval uç noktalarında daha sıkı token/dakika limitleri uygulanır.
+14. **Güvenli Webhook Doğrulaması:** Sabit zamanlı (`hmac.compare_digest`) imza doğrulaması + 5 dakikalık zaman damgası penceresi + replay nonce kontrolü.
+15. **Tool Execution İzinleri:** Her AI ajanının yalnızca açıkça atanmış MCP araç listesi vardır; her aracın risk seviyesi ve JSON Schema argüman kısıtı bulunur.
+16. **İnsan Onayı (HITL) Kapıları:** Riskli işlemler otomatik çalıştırılmaz; `PENDING_APPROVAL` durumuna alınarak Modül 16'ya düşer.
+17. **Audit Logging (Modül 18):** Kim, hangi tenant, hangi aksiyon, hedef kaynak, zaman, `correlation_id`, çalışma modu (`SIMULATION`/`SANDBOX`/`LIVE`) ve hash zinciri kaydedilir.
+18. **Hassas Verilerin Loglardan Çıkarılması:** Yapısal JSON logger `Authorization`, `Cookie`, `password`, `api_key`, `token`, `secret` alanlarını `[REDACTED]` olarak maskeler.
+19. **Güvenli Hata Mesajları:** RFC 7807 formatında genel hata detayı döner; iç hata ayrıntıları yalnızca sunucu loglarında `correlation_id` ile tutulur.
+20. **Dependency & Vulnerability Kontrolleri:** CI hattında `pip-audit`, `npm.cmd audit`, `bandit` ve `ruff` güvenlik kuralları çalıştırılır.
+
+---
+
+## 2. MCP ve Ajan Araç Risk Matrisi
+
+| Risk Seviyesi | Örnek Araç / İşlem | Yetki & Doğrulama | İnsan Onayı (HITL) | Audit Kaydı |
+|---|---|---|---|---|
+| `LOW` | Salt okunur CRM arama, RAG sorgusu, dahili metrik okuma | Ajan allowlist + RBAC + Tenant filtresi | Gerekmez | Zorunlu |
+| `MEDIUM` | CRM notu ekleme, görev taslağı oluşturma, Gmail taslağı kaydetme | Şema doğrulama + Tenant filtresi | Politika/Ajan ayarına bağlı | Zorunlu |
+| `HIGH` | Müşteriye WhatsApp/E-posta gönderimi, n8n/Make dış tetikleme, CRM kayıt güncelleme | Şema + SSRF + alıcı kontrolü | **Zorunlu** (`APPROVAL_REQUIRED`) | Zorunlu + Karar Kaydı |
+| `CRITICAL` | Toplu veri silme/dışa aktarma, Vault sırrı değiştirme, RBAC rol yetkisi verme | Yalnızca üst yetkili + çift doğrulama | **Zorunlu + Süre Sınırı (TTL)** | Zorunlu + Yüksek Öncelikli Uyarı |

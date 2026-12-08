@@ -1,0 +1,91 @@
+# API_CONTRACTS.md — NEXORA API Sözleşmeleri
+
+## 1. Genel Kurallar ve Sürümleme
+
+- **Temel Önek (Base Path):** `/api/v1`
+- **İçerik Türü:** `application/json; charset=utf-8` (dosya yüklemede `multipart/form-data`).
+- **Zaman Formatı:** ISO 8601 UTC (`2026-12-08T08:30:00Z`).
+- **Kimlik Doğrulama Şemaları:**
+  - `Authorization: Bearer <access_jwt>` (kullanıcı oturumları)
+  - `X-API-Key: nxr_live_...` (servis-servis entegrasyonları; sunucuda SHA-256 hash olarak saklanır)
+  - `X-Nexora-Signature-256` / `X-Hub-Signature-256` (gelen webhook HMAC-SHA256 doğrulaması)
+- **Tenant İzolasyonu:** `tenant_id` JWT token içindeki doğrulanmış talepten çözülür. Çoklu tenant üyeliği olan kullanıcılar için opsiyonel `X-Tenant-ID` başlığı yalnızca kullanıcının gerçekten üye olduğu tenant ile eşleşirse kabul edilir.
+
+---
+
+## 2. Standart Yanıt Zarfı ve RFC 7807 Hata Formatı
+
+### Başarılı Yanıt Zarfı
+```json
+{
+  "data": {},
+  "meta": {
+    "request_id": "req_01J...",
+    "execution_mode": "SIMULATION",
+    "timestamp": "2026-12-08T08:30:00Z"
+  }
+}
+```
+Liste uç noktalarında `meta.pagination` (`page`, `page_size`, `total_items`, `total_pages`) eklenir.
+
+### Hata Yanıtı (`application/problem+json` — RFC 7807)
+```json
+{
+  "type": "https://nexora.local/errors/forbidden",
+  "title": "Insufficient permissions",
+  "status": 403,
+  "detail": "Role 'VIEWER' does not hold permission 'mcp:execute'.",
+  "instance": "/api/v1/mcp/tools/execute",
+  "correlation_id": "req_01J..."
+}
+```
+> **Güvenlik Kuralı:** Üretim ve test yanıtlarında Python stack trace, SQL sorgusu, dosya yolu veya sır bilgisi asla döndürülmez.
+
+---
+
+## 3. Ortak Başlıklar ve İdempotency
+
+- **İstek İzleme:** Her yanıtta `X-Request-ID` döndürülür.
+- **Rate Limiting:** `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` ve 429 durumunda `Retry-After`.
+- **İdempotency:** Durum değiştiren kritik uç noktalarda (`POST /workflows/{id}/runs`, `POST /approvals/{id}/decide`, `POST /webhooks/...`) `Idempotency-Key` başlığı desteklenir.
+
+---
+
+## 4. 27 Modül API Uç Nokta Kataloğu (`/api/v1`)
+
+| Modül # | Modül | Temel Endpointler | Minimum İzin |
+|---|---|---|---|
+| 1 | Executive Dashboard | `GET /dashboard/summary`, `GET /dashboard/kpis` | `dashboard:read` |
+| 2 | CRM Management | `CRUD /crm/contacts`, `CRUD /crm/deals`, `POST /crm/activities` | `crm:read` / `crm:write` |
+| 3 | Business Operations | `CRUD /ops/processes`, `CRUD /ops/tasks`, `POST /ops/tasks/{id}/transition` | `ops:read` / `ops:write` |
+| 4 | Workspace Management | `GET/POST /workspaces`, `POST /workspaces/{id}/members` | `workspace:manage` |
+| 5 | AI Agent Engine | `CRUD /agents`, `POST /agents/{id}/run`, `GET /agents/runs/{run_id}`, `POST /agents/multi-run` | `agents:run` |
+| 6 | RAG Knowledge System | `POST /rag/documents/upload`, `GET /rag/documents`, `POST /rag/query` | `rag:read` / `rag:write` |
+| 7 | Prompt Engineering Studio | `CRUD /prompts`, `POST /prompts/{id}/versions`, `POST /prompts/{id}/promote` | `prompts:manage` |
+| 8 | AI Evaluation & Testing | `CRUD /evals/datasets`, `POST /evals/runs`, `GET /evals/runs/{id}` | `evals:run` |
+| 9 | MCP Gateway | `CRUD /mcp/servers`, `GET /mcp/tools`, `POST /mcp/tools/{id}/execute` | `mcp:execute` |
+| 10 | Workflow Automation | `CRUD /workflows`, `POST /workflows/{id}/trigger`, `GET /workflows/runs/{id}` | `workflows:run` |
+| 11 | WhatsApp Business Hub | `POST /webhooks/whatsapp`, `GET /whatsapp/conversations`, `POST /whatsapp/send` | `whatsapp:send` |
+| 12 | Voice AI System | `POST /voice/sessions`, `POST /voice/sessions/{id}/turn`, `GET /voice/sessions/{id}` | `voice:use` |
+| 13 | API & Webhook Hub | `CRUD /api-keys`, `CRUD /webhooks/endpoints`, `GET /webhooks/deliveries` | `webhooks:manage` |
+| 14 | Auth & RBAC | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `CRUD /rbac/roles` | Açık / `rbac:manage` |
+| 15 | Secrets Vault | `GET /vault/secrets`, `POST /vault/secrets`, `DELETE /vault/secrets/{id}` (değer asla GET ile dönmez) | `vault:manage` |
+| 16 | Human Approval Center | `GET /approvals`, `POST /approvals/{id}/decide` | `approvals:decide` |
+| 17 | Reliability & Error Handling | `GET /reliability/errors`, `GET /reliability/dlq`, `POST /reliability/dlq/{id}/retry` | `ops:admin` |
+| 18 | Audit Trail & Logging | `GET /audit/logs`, `GET /audit/verify-chain` | `audit:read` |
+| 19 | Data Management | `POST /data/import`, `POST /data/export`, `GET /data/jobs/{id}` | `data:manage` |
+| 20 | Notification Center | `GET /notifications`, `POST /notifications/{id}/read`, `PUT /notifications/preferences` | `notifications:read` |
+| 21 | Monitoring & Observability | `GET /health/live`, `GET /health/ready`, `GET /observability/metrics` | Açık (health) / `obs:read` |
+| 22 | Security Testing Center | `POST /security/scans/run`, `GET /security/findings` | `security:test` |
+| 23 | Deployment & Environment | `GET /system/environment`, `PUT /system/feature-flags` | `system:admin` |
+| 24 | Documentation & Onboarding | `GET /docs-hub/articles`, `GET/PATCH /onboarding/checklist` | `docs:read` |
+| 25 | Business Reporting & Analytics | `GET /analytics/overview`, `POST /analytics/reports/export` | `analytics:read` |
+| 26 | AI Adoption & Training | `GET /training/modules`, `POST /training/progress` | `training:read` |
+| 27 | Integration Marketplace | `GET /marketplace/connectors`, `POST /marketplace/connectors/{id}/configure`, `POST /marketplace/connectors/{id}/test` | `integrations:manage` |
+
+---
+
+## 5. OpenAPI & Postman Senkronizasyonu
+
+- FastAPI otomatik **OpenAPI 3.1** şeması (`/openapi.json`) tek doğruluk kaynağıdır.
+- Aşama 2'den itibaren her yeni endpoint grubu eklendiğinde `postman/` altındaki Postman koleksiyonu ve ortam dosyaları güncellenir; API Contract testleri şemayla uyumu doğrular.

@@ -1,0 +1,40 @@
+# TESTING_STRATEGY.md — NEXORA Test ve Kalite Stratejisi
+
+## 1. Temel Kalite İlkesi
+
+- Test edilmemiş hiçbir özellik "tamamlandı" olarak işaretlenmez.
+- Her test çalıştırması, hangi modda yapıldığını açıkça etiketler (`SIMULATION`, `SANDBOX`, `LIVE`). Simülasyon testi asla canlı entegrasyon testi gibi raporlanmaz.
+
+---
+
+## 2. 10 Katmanlı Test Mimarisi
+
+| # | Test Katmanı | Araçlar | Kapsam |
+|---|---|---|---|
+| 1 | **Unit Tests** | `pytest`, `vitest` | Domain servisleri, şema doğrulama, prompt builder, chunker, HMAC/SSRF yardımcıları |
+| 2 | **Integration Tests** | `pytest` + PostgreSQL(CI) / SQLite(local) | Repository sorguları, Alembic migration upgrade/downgrade, Outbox, Vault şifreleme |
+| 3 | **API Contract Tests** | `httpx` ASGI client + OpenAPI schema validation | Durum kodları, RFC 7807 hatalar, yanıt zarfı, Postman/OpenAPI uyumu |
+| 4 | **End-to-End (E2E) Tests** | `pytest` E2E + `Playwright` (UI+API) | 5 temel iş akışı (WhatsApp Agent, AI Ops, Document RAG, MCP Execution, Multi-Agent) |
+| 5 | **Security Tests** | `pytest` security suite + `bandit` + `pip-audit` | SQLi, XSS başlıkları, SSRF engelleme, Webhook sahte imza reddi, dosya magic-byte reddi, log redaction |
+| 6 | **Failure & Resilience Tests** | `pytest` fault-injection | Gemini `429`/timeout, bozuk JSON yanıtı, webhook çökmesi → retry/backoff & DLQ kaydı |
+| 7 | **AI Evaluation Tests** | Modül 8 Eval Runner (`pytest -m evaluation`) | RAG kaynak doğruluğu (faithfulness), JSON şema uyumu, prompt injection direnci |
+| 8 | **Permission (RBAC & Tenant) Tests** | `pytest` auth matrix | 7 rol × kritik uç noktalar; çapraz tenant IDOR denemelerinin %100 reddi |
+| 9 | **Regression Tests** | CI otomatik suite | Önceki aşama testlerinin yeni aşamada kırılmadığının doğrulanması |
+| 10 | **Live / Sandbox API Tests** | `@pytest.mark.sandbox` / `@pytest.mark.live` | Yalnızca kullanıcı tarafından geçerli kimlik bilgisi sağlandığında manuel/opt-in çalıştırılır |
+
+---
+
+## 3. Zorunlu Mod Etiketleme Kuralı (`pytest` markers)
+
+- `@pytest.mark.simulation` — Ağ erişimi yok, deterministik yerel adaptörler (CI'da her commit'te çalışır).
+- `@pytest.mark.sandbox` — Sağlayıcı sandbox'ı veya yerel Docker n8n (kimlik bilgisi varsa çalışır).
+- `@pytest.mark.live` — Gerçek üretim API'si (yalnızca proje sahibinin açık onayıyla).
+
+---
+
+## 4. Aşama Geçiş Kapısı (Stage Gate)
+
+Bir aşamanın tamamlanması için:
+1. Aşama kapsamındaki tüm birim, entegrasyon, RBAC ve güvenlik testleri hatasız geçmelidir.
+2. Frontend build (`npm.cmd run build`) ve tip kontrolü (`tsc --noEmit`) temiz geçmelidir.
+3. Çalıştırılan komutlar, geçen/kalan sayılar ve test edilmemiş alanlar aşama raporunda dürüstçe raporlanmalıdır.

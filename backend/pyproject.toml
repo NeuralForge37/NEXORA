@@ -1,0 +1,46 @@
+[project]
+name = "nexora-backend"
+version = "0.1.0"
+description = "NEXORA AI Business Automation & Agent Operations Platform Backend"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fastapi>=0.115.0,<1.0.0",
+    "uvicorn[standard]>=0.32.0,<1.0.0",
+    "pydantic>=2.9.0,<3.0.0",
+    "pydantic-settings>=2.6.0,<3.0.0",
+    "sqlalchemy[asyncio]>=2.0.36,<3.0.0",
+    "alembic>=1.14.0,<2.0.0",
+    "aiosqlite>=0.20.0,<1.0.0",
+    "psycopg[binary]>=3.2.0,<4.0.0",
+    "pgvector>=0.3.6,<1.0.0",
+    "argon2-cffi>=23.1.0,<25.0.0",
+    "pyjwt>=2.9.0,<3.0.0",
+    "cryptography>=43.0.0,<46.0.0",
+    "httpx>=0.27.0,<1.0.0",
+    "python-multipart>=0.0.12,<1.0.0",
+]
+
+[project.optional-dependencies]
+ai = [
+    "google-genai>=1.0.0,<2.0.0",
+    "mcp>=2.0.0,<3.0.0",
+]
+dev = [
+    "pytest>=8.3.0,<9.0.0",
+    "pytest-asyncio>=0.24.0,<1.0.0",
+    "ruff>=0.8.0,<1.0.0",
+    "mypy>=1.13.0,<2.0.0",
+    "bandit>=1.7.10,<2.0.0",
+    "pip-audit>=2.7.0,<3.0.0",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+markers = [
+    "simulation: deterministic local tests without external network",
+    "sandbox: provider sandbox or local container integration tests",
+    "live: real live external API tests (explicit owner approval required)",
+    "security: security, RBAC, tenant isolation, SSRF and injection tests",
+    "evaluation: AI evaluation and golden dataset regression tests",
+]

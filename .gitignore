@@ -1,0 +1,55 @@
+# Environment & Secrets (NEVER commit real secrets)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials.json
+service-account*.json
+
+# Databases & Local Runtime State
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+data/
+uploads/
+quarantine/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/build/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+
+# Logs & OS Artifacts
+logs/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*.log
+.idea/

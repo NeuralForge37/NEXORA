@@ -1,0 +1,69 @@
+# DEVELOPMENT_ROADMAP.md — 12 Aşamalı Geliştirme Yol Haritası
+
+Her aşama, giriş ve çıkış kabul kriterleri doğrulanmadan bir sonraki aşamaya geçmez.
+
+---
+
+## Aşama 1 — Architecture, Discovery & Foundation *(Mevcut Aşama)*
+- **Kapsam:** Çalışma alanı, donanım, araç zinciri, lisans/kota keşfi; 12 kök yönetişim belgesi; klasör yapısı; `.gitignore`, `.env.example`, güvenli başlangıç iskeleti.
+- **Giriş Kriteri:** Temiz proje klasörü.
+- **Doğrulama:** Tüm 12 belge, 27 modül kaydı, 30 beceri matrisi ve gizli bilgi taraması doğrulaması.
+- **Çıkış Kriteri:** Tüm belgeler tutarlı, yerel Git reposu hazır, sıfır sızıntı.
+
+## Aşama 2 — Platform Foundation
+- **Modüller:** 14 (Authentication & RBAC), 4 (Workspace Management), 15 (Secrets Vault), 18 (Audit Trail & Logging çekirdeği), 23 (Deployment & Environment çekirdeği).
+- **Kapsam:** `uv` ile Python 3.12 sanal ortamı, FastAPI + SQLAlchemy 2.x + Alembic çekirdeği (PostgreSQL+pgvector & SQLite fallback), Argon2id + JWT + RBAC + Tenant izolasyonu, Fernet/AES Secrets Vault, React+TS+Vite arayüz iskeleti + Login/Workspace/Users/Vault ekranları, GitHub Actions CI + Docker Compose profilleri.
+- **Doğrulama:** Auth/RBAC/Tenant-isolation/Vault unit+integration+API testleri; `npm.cmd run build`; Alembic upgrade/downgrade testi.
+
+## Aşama 3 — Business Management Modules
+- **Modüller:** 1 (Executive Dashboard), 2 (CRM Management), 3 (Business Operations Management), 19 (Data Management), 25 (Business Reporting & Analytics temel).
+- **Kapsam:** CRM kişiler/firmalar/fırsatlar/aktiviteler CRUD, operasyon süreç ve görev durum makinesi, CSV/JSON içe/dışa aktarma (PII politikasıyla), gerçek veritabanı KPI'ları gösteren Executive Dashboard.
+- **Doğrulama:** CRUD, durum geçişi, RBAC, import/export ve dashboard API + UI testleri.
+
+## Aşama 4 — AI Core & Agent Engine
+- **Modüller:** 5 (AI Agent Engine), 6 (RAG Knowledge System), 7 (Prompt Engineering Studio), 8 (AI Evaluation & Testing).
+- **İş Akışları:** Workflow 3 (Document Intelligence) ve Workflow 5 (Multi-Agent Operations).
+- **Kapsam:** `LLMProvider` (`SimulationLLMProvider` + `google-genai` `GeminiLLMProvider`), güvenli dosya yükleme (magic-byte), chunking + embedding + `VectorStore` (`pgvector` / `SQLiteVectorStore`), prompt sürümleme ve eval regresyon çalıştırıcısı, supervisor→specialist çoklu ajan orkestrasyonu.
+- **Doğrulama:** Document RAG E2E testi, Multi-Agent E2E testi, Eval & Injection direnci testleri.
+
+## Aşama 5 — MCP Gateway
+- **Modüller:** 9 (MCP Gateway) + 16 (Human Approval Center entegrasyonu).
+- **İş Akışları:** Workflow 4 (MCP Tool Execution).
+- **Kapsam:** Resmi `modelcontextprotocol/python-sdk` tabanlı sunucu/istemci köprüsü, araç kayıt defteri, ajan allowlist, JSON Schema & SSRF argüman doğrulama, risk sınıflandırma (`LOW`–`CRITICAL`), HITL kapısı, çıktı maskeleme ve Audit Log.
+- **Doğrulama:** Düşük ve yüksek riskli araçların E2E MCP Gateway testleri (onay bekleme + onay sonrası çalışma + yetkisiz araç reddi).
+
+## Aşama 6 — Workflow Automation Integrations
+- **Modüller:** 10 (Workflow Automation Center), 13 (API & Webhook Hub), 27 (Integration Marketplace).
+- **İş Akışları:** Workflow 2 (AI Business Operations).
+- **Kapsam:** Transactional Outbox işçisi, API Key yönetimi, HMAC imzalı webhook merkezi, n8n / Make / Zapier / Google Workspace (Gmail taslağı & Sheets) adaptörleri (`SIMULATION` + opsiyonel `SANDBOX`), Integration Marketplace UI.
+- **Doğrulama:** CRM → AI Sınıflandırma → Otomasyon → Google taslak/Sheets → İnsan Onayı → Audit Log E2E testi.
+
+## Aşama 7 — Communication Integrations
+- **Modüller:** 11 (WhatsApp Business Hub), 12 (Voice AI System), 20 (Notification Center).
+- **İş Akışları:** Workflow 1 (WhatsApp AI Business Agent).
+- **Kapsam:** Meta `X-Hub-Signature-256` webhook doğrulama, WhatsApp konuşma/mesaj motoru (`SIMULATION` + Meta Test Number uyumlu `SANDBOX`), tarayıcı Web Speech + adaptör tabanlı Voice AI oturumları, uygulama içi bildirim merkezi.
+- **Doğrulama:** WhatsApp → Webhook → AI Agent → RAG → CRM → İnsan Onayı → Yanıt → Audit Log E2E testi.
+
+## Aşama 8 — Security & Human Approval
+- **Modüller:** 16 (Human Approval Center tam sürüm), 22 (Security Testing Center).
+- **Kapsam:** Süre aşımı/eskalasyonlu HITL onay kuyruğu, Security Testing Center UI & tarayıcı motoru (RBAC matrisi, çapraz tenant izolasyonu, SSRF, prompt injection, dosya yükleme, webhook HMAC, log redaction taramaları).
+- **Doğrulama:** Tam OWASP/güvenlik test paketi + `bandit` + `pip-audit` + `npm.cmd audit`.
+
+## Aşama 9 — Reliability & Observability
+- **Modüller:** 17 (Reliability & Error Handling), 21 (Monitoring & Observability), 25 (Business Reporting & Analytics tam sürüm), 1 & 18 (tam metrik ve hash-zinciri doğrulama).
+- **Kapsam:** Retry/exponential backoff, Circuit Breaker, Dead-Letter Queue (DLQ) yeniden deneme ekranı, gecikme/hata/AI maliyet metrik panoları, Audit hash-chain doğrulama aracı.
+- **Doğrulama:** Hata enjeksiyonu (429/timeout/webhook çöküşü) ve DLQ kurtarma testleri.
+
+## Aşama 10 — Comprehensive Testing
+- **Kapsam:** 10 katmanlı test paketinin tamamlanması, Postman koleksiyonu (`postman/`) ve sözleşme testleri, Playwright E2E tarayıcı doğrulaması, 5 çekirdek iş akışının regresyon koşusu, varsa kullanıcı onaylı `SANDBOX`/`LIVE` doğrulamaları.
+- **Doğrulama:** `docs/testing/` altında tarihli ve komut çıktılı tam test raporu.
+
+## Aşama 11 — Documentation & Reusable Integration Library
+- **Modüller:** 24 (Documentation & Onboarding), 26 (AI Adoption & Training).
+- **Kapsam:** Uygulama içi dokümantasyon/onboarding ve AI eğitim modülleri; yalnızca kurulan ve test edilen entegrasyonlar için `docs/integrations/` ve `prompts/integration-master/` belgeleri; 30 becerinin kanıt dosyasının tamamlanması.
+- **Doğrulama:** Tüm dokümantasyon linklerinin, kılavuzların ve 30 beceri referansının doğrulaması.
+
+## Aşama 12 — Final Acceptance & Release
+- **Modüller:** 23 (Deployment & Environment nihai doğrulama).
+- **Kapsam:** Temiz kurulum ve çalıştırma provası, Bölüm 15 Nihai Tamamlanma Kriterleri denetimi, portföy sunumuna hazır `README.md` ve mimari özet, `CHANGELOG.md` sürüm kesimi.
+- **Doğrulama:** Nihai kabul kontrol listesinin %100 doğrulanması.
