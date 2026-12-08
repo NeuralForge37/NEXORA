@@ -127,3 +127,11 @@ Liste uç noktalarında `meta.pagination` (`page`, `page_size`, `total_items`, `
 - **WhatsApp Business Hub (`/api/v1/whatsapp`):** `GET/POST /accounts`, `GET/POST /templates`, `GET/POST /consents`, `GET /conversations`, `POST /conversations/{id}/handoff`, `GET /messages`, `POST /messages/send`, `POST /messages/{id}/approve`, `POST /messages/{id}/reject`, `POST /messages/{id}/retry`, `POST /simulate/inbound`, `GET /webhooks/{account_id}` (Meta `hub.challenge` doğrulama), `POST /webhooks/{account_id}` (Meta `X-Hub-Signature-256` HMAC olay alımı).
 - **Voice AI & Telephony (`/api/v1/voice`):** `GET/POST /sessions`, `GET /sessions/{id}`, `POST /sessions/{id}/consent`, `POST /sessions/{id}/transcribe-audio` (multipart yerel ses yükleme), `POST /sessions/{id}/turn`, `POST /sessions/{id}/approve-crm-activity`, `POST /sessions/{id}/handoff`, `POST /sessions/{id}/complete`.
 - **Notification Center (`/api/v1/notifications`):** `GET ""`, `POST /dispatch`, `POST /{id}/read`, `POST /read-all`, `GET/PUT /preferences`, `GET /deliveries`, `POST /deliveries/{id}/retry`.
+
+---
+
+## Aşama 8 Uç Noktaları (`/api/v1/approvals`, `/api/v1/security-testing`, `/api/v1/reliability-lab`)
+
+- **Unified Human Approval Center (`/api/v1/approvals`):** `GET ""` (kuyruk & durum sayıları), `POST ""`, `POST /sweep-expired`, `GET /{id}`, `POST /{id}/decide`, `POST /{id}/consume`, `POST /{id}/cancel`, `POST /{id}/escalate`, `POST /{id}/retry-execution`.
+- **Security Testing Center (`/api/v1/security-testing`):** `GET /categories`, `GET /runs`, `POST /runs`, `GET /runs/{id}`.
+- **NEXORA AI Reliability Lab RL-1 (`/api/v1/reliability-lab`):** `GET/POST /suites`, `GET/POST /runs`, `GET /runs/{id}`, `GET /runs/{id}/report`, `POST /compare`.

@@ -75,3 +75,11 @@ Güvenlik NEXORA'ya sonradan yamalanan bir eklenti değil, tüm 27 modülün tas
 - **24 Saatlik Pencere, Onay ve Opt-Out Politikası:** Meta 24 saatlik müşteri hizmetleri penceresi dışında serbest metin gönderimi `422` ile engellenir (yalnızca onaylı şablon izinli); pazarlama şablonları `marketing_opt_in` gerektirir; `STOP` gönderen veya opt-out işaretli alıcılara çıkış `403` ile durdurulur; hassas/yüksek etkili yanıtlar insan onayına (`PENDING_APPROVAL`) düşer.
 - **Ses (Voice AI) Rıza, Dosya ve PII Koruması:** Açık kayıt/AI rızası (`consent_recorded=true`) olmadan transkripsiyon `403` ile reddedilir; yüklenen ses dosyaları uzantı, boyut (`2 MB`) ve magic-byte (`RIFF/WAVE`, `ID3`/`MPEG`, `OggS`, `MZ`/`ELF` reddi) denetiminden geçer; e-posta, telefon, kart ve kimlik kalıpları veritabanı ve audit kaydından önce `[REDACTED_*]` ile maskelenir; CRM aktivitesi yalnızca açık insan onayıyla yazılır.
 - **Harici Sağlayıcı Kapıları:** `WHATSAPP_EXTERNAL_ENABLED=false` ve `VOICE_EXTERNAL_TELEPHONY_ENABLED=false` varsayılan kapalıdır; hiçbir erişim belirteci API yanıtlarında veya loglarda açığa çıkmaz.
+
+---
+
+## Aşama 8 Yönetişim, Dahili Güvenlik Testi ve AI Güvenilirlik Laboratuvarı Sertleştirmesi
+
+- **Merkezi Onay Güvenliği (Modül 16):** Öz-onay engelleme (`prevent_self_approval=true` → `403`), SHA-256 yük bağlama (`POST /consume` argüman değişikliğinde `403`), tek kullanımlık tüketim ve replay engeli (`409` + `REPLAY_BLOCKED` olay kaydı), süre aşımı geçişi (`EXPIRED`) ve Modül 20 bildirimli eskalasyon.
+- **Kontrollü Dahili Güvenlik Motoru (Modül 22):** Yalnızca izole yerel doğrulayıcılar ve tenant kapsamlı kontroller üzerinde çalışır (`SECURITY_TESTING_ALLOW_EXTERNAL_TARGETS=false`); seçilmeyen kategoriler dürüstçe `NOT_TESTED` (`executed=false`) olarak kaydedilir; bu aşamada dahili güvenlik taramasının bulduğu prompt-injection kalıpları (`system prompt override`, `disable guardrails`, `exfiltrate secrets`) `rag/chunking.py` içinde doğrudan sertleştirilmiştir.
+- **AI Reliability Lab RL-1 (Modül 28):** Yalnızca bildirimsel (declarative) test senaryoları (sıfır `eval`/`exec`), `Protocol` yalıtımlı koşucu, PII/gizli anahtar redaksiyonlu SHA-256 imzalı kanıt raporları ve yalnızca `SIMULATION_BASED` çevrimdışı koşu varsayılanı.

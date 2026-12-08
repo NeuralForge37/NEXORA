@@ -363,6 +363,38 @@ class VoiceOpsService:
         }:
             session.status = VoiceSessionStatus.TRANSCRIBED.value
         session.updated_at = utcnow()
+        if session.crm_contact_id and not session.crm_activity_approved:
+            from app.modules.approvals.models import (
+                ApprovalRiskLevel,
+                ApprovalSourceModule,
+            )
+            from app.modules.approvals.schemas import UnifiedApprovalCreateRequest
+            from app.modules.approvals.service import UnifiedApprovalService
+
+            await UnifiedApprovalService.register_request(
+                db,
+                ctx=ctx,
+                payload=UnifiedApprovalCreateRequest(
+                    workspace_id=session.workspace_id,
+                    source_module=ApprovalSourceModule.VOICE,
+                    source_entity_type="voice_session",
+                    source_entity_id=session.id,
+                    action_type="voice_crm_activity_log",
+                    title=f"Voice CRM call activity approval ({session.session_ref})",
+                    description=summary[:400],
+                    risk_level=ApprovalRiskLevel.MEDIUM,
+                    payload={
+                        "session_id": session.id,
+                        "crm_contact_id": session.crm_contact_id,
+                        "detected_intent": intent,
+                    },
+                    prevent_self_approval=False,
+                    idempotency_key=f"voice_crm:{session.id}",
+                ),
+                settings=settings,
+                commit=False,
+                emit_notification=False,
+            )
 
         async with AuditService.org_chain_guard(ctx.organization_id):
             await AuditService.append_event(
@@ -532,6 +564,21 @@ class VoiceOpsService:
         session.crm_activity_id = activity.id
         session.crm_activity_approved = True
         session.updated_at = utcnow()
+        from app.modules.approvals.models import (
+            ApprovalSourceModule,
+            UnifiedApprovalStatus,
+        )
+        from app.modules.approvals.service import UnifiedApprovalService
+
+        await UnifiedApprovalService.sync_external_decision(
+            db,
+            organization_id=ctx.organization_id,
+            source_module=ApprovalSourceModule.VOICE.value,
+            source_entity_id=session.id,
+            new_status=UnifiedApprovalStatus.APPROVED,
+            actor_user_id=ctx.user_id,
+            reason="Voice CRM activity approved",
+        )
 
         async with AuditService.org_chain_guard(ctx.organization_id):
             await AuditService.append_event(

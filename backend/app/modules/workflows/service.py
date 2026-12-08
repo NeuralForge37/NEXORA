@@ -1102,6 +1102,37 @@ class WorkflowService:
                         )
                         db.add(appr)
                         await db.flush()
+                        from app.modules.approvals.models import (
+                            ApprovalRiskLevel,
+                            ApprovalSourceModule,
+                        )
+                        from app.modules.approvals.schemas import (
+                            UnifiedApprovalCreateRequest,
+                        )
+                        from app.modules.approvals.service import UnifiedApprovalService
+
+                        await UnifiedApprovalService.register_request(
+                            db,
+                            ctx=ctx,
+                            payload=UnifiedApprovalCreateRequest(
+                                workspace_id=effective_ws,
+                                source_module=ApprovalSourceModule.WORKFLOWS,
+                                source_entity_type="automation_workflow_approval",
+                                source_entity_id=appr.id,
+                                action_type=action_type,
+                                title=f"Workflow step approval: {wf.name} / {current_id}",
+                                description=f"Workflow v{ver.version_number} step '{current_id}' ({action_type})",
+                                risk_level=ApprovalRiskLevel.HIGH,
+                                payload=redacted_in,
+                                prevent_self_approval=True,
+                                idempotency_key=f"wf:{appr.id}",
+                            ),
+                            settings=settings,
+                            payload_sha256_override=args_sha,
+                            expires_at_override=appr.expires_at,
+                            commit=False,
+                            emit_notification=False,
+                        )
                         executed_steps.append(
                             AutomationWorkflowStepRun(
                                 id=new_uuid(),

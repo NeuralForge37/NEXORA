@@ -115,6 +115,16 @@ class Permission(StrEnum):
     NOTIFICATIONS_READ = "notifications:read"
     NOTIFICATIONS_WRITE = "notifications:write"
     NOTIFICATIONS_MANAGE = "notifications:manage"
+    # Stage 8: Unified Human Approval Center, Security Testing Center & AI Reliability Lab
+    APPROVALS_READ = "approvals:read"
+    APPROVALS_CREATE = "approvals:create"
+    APPROVALS_DECIDE = "approvals:decide"
+    APPROVALS_ESCALATE = "approvals:escalate"
+    SECURITY_READ = "security:read"
+    SECURITY_RUN = "security:run"
+    RELIABILITY_LAB_READ = "reliability_lab:read"
+    RELIABILITY_LAB_MANAGE = "reliability_lab:manage"
+    RELIABILITY_LAB_RUN = "reliability_lab:run"
 
 
 ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
@@ -181,6 +191,14 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.NOTIFICATIONS_READ,
             Permission.NOTIFICATIONS_WRITE,
             Permission.NOTIFICATIONS_MANAGE,
+            Permission.APPROVALS_READ,
+            Permission.APPROVALS_CREATE,
+            Permission.APPROVALS_DECIDE,
+            Permission.APPROVALS_ESCALATE,
+            Permission.SECURITY_READ,
+            Permission.SECURITY_RUN,
+            Permission.RELIABILITY_LAB_READ,
+            Permission.RELIABILITY_LAB_RUN,
         }
     ),
     RoleName.AI_ENGINEER: frozenset(
@@ -226,6 +244,12 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.VOICE_USE,
             Permission.NOTIFICATIONS_READ,
             Permission.NOTIFICATIONS_WRITE,
+            Permission.APPROVALS_READ,
+            Permission.APPROVALS_CREATE,
+            Permission.SECURITY_READ,
+            Permission.RELIABILITY_LAB_READ,
+            Permission.RELIABILITY_LAB_MANAGE,
+            Permission.RELIABILITY_LAB_RUN,
         }
     ),
     RoleName.AGENT_OPERATOR: frozenset(
@@ -258,6 +282,9 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.VOICE_USE,
             Permission.NOTIFICATIONS_READ,
             Permission.NOTIFICATIONS_WRITE,
+            Permission.APPROVALS_READ,
+            Permission.APPROVALS_CREATE,
+            Permission.RELIABILITY_LAB_READ,
         }
     ),
     RoleName.AUDITOR: frozenset(
@@ -289,6 +316,9 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.VOICE_READ,
             Permission.NOTIFICATIONS_READ,
             Permission.NOTIFICATIONS_WRITE,
+            Permission.APPROVALS_READ,
+            Permission.SECURITY_READ,
+            Permission.RELIABILITY_LAB_READ,
         }
     ),
     RoleName.VIEWER: frozenset(
@@ -310,6 +340,8 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.VOICE_READ,
             Permission.NOTIFICATIONS_READ,
             Permission.NOTIFICATIONS_WRITE,
+            Permission.APPROVALS_READ,
+            Permission.RELIABILITY_LAB_READ,
         }
     ),
 }

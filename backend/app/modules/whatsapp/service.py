@@ -943,6 +943,47 @@ class WhatsAppService:
 
                             if needs_approval:
                                 pending_approvals += 1
+                                from app.modules.approvals.models import (
+                                    ApprovalRiskLevel,
+                                    ApprovalSourceModule,
+                                )
+                                from app.modules.approvals.schemas import (
+                                    UnifiedApprovalCreateRequest,
+                                )
+                                from app.modules.approvals.service import (
+                                    UnifiedApprovalService,
+                                )
+
+                                await UnifiedApprovalService.register_request(
+                                    db,
+                                    ctx=sys_ctx,
+                                    payload=UnifiedApprovalCreateRequest(
+                                        workspace_id=acct.workspace_id,
+                                        source_module=ApprovalSourceModule.WHATSAPP,
+                                        source_entity_type="whatsapp_message",
+                                        source_entity_id=out_row.id,
+                                        action_type="whatsapp_outbound_reply",
+                                        title=f"WhatsApp AI reply approval ({wa_masked})",
+                                        description=draft_reply[:400],
+                                        risk_level=(
+                                            ApprovalRiskLevel.CRITICAL
+                                            if is_sensitive
+                                            else ApprovalRiskLevel.HIGH
+                                        ),
+                                        payload={
+                                            "conversation_id": conv.id,
+                                            "message_id": out_row.id,
+                                            "recipient_masked": wa_masked,
+                                            "sensitive_detected": is_sensitive,
+                                        },
+                                        prevent_self_approval=False,
+                                        idempotency_key=f"wa:{out_row.id}",
+                                    ),
+                                    settings=settings,
+                                    vault_cipher=vault_cipher,
+                                    commit=False,
+                                    emit_notification=False,
+                                )
                                 await NotificationService.emit_notification(
                                     db,
                                     ctx=sys_ctx,

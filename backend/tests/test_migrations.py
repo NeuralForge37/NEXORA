@@ -99,6 +99,14 @@ def test_alembic_upgrade_downgrade_roundtrip(tmp_path: pathlib.Path) -> None:
         "whatsapp_messages",
         "voice_sessions",
         "voice_transcript_segments",
+        "unified_approval_requests",
+        "unified_approval_events",
+        "security_test_runs",
+        "security_test_results",
+        "reliability_suites",
+        "reliability_runs",
+        "reliability_case_results",
+        "reliability_reports",
         "alembic_version",
     }
     assert expected.issubset(tables)

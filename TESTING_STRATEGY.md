@@ -78,3 +78,13 @@ Bir aşamanın tamamlanması için:
 - **Statik & Güvenlik Analizi:** `ruff check app tests` (0 hata), `mypy app` (133 dosya, 0 hata), `bandit -r app -q` (0 bulgu), gizli anahtar taraması ve ASGI `/api/v1/health/live` duman testi temiz.
 - **Frontend:** `tsc --noEmit` (0 hata), `eslint .` (0 hata), `vitest run` (17/17 test / 6 dosya), `vite build` başarılı.
 - **Dürüstlük Sınırı:** Yerel ortamda gerçek Meta WABA/telefon numarası, canlı PSTN/SIP telefon hizmeti, canlı SMTP veya PostgreSQL 16 çalışma zamanı doğrulanmamıştır; `SANDBOX` ve `LIVE` testleri harici hesaplar onaylanana kadar çalıştırılmamıştır.
+
+
+---
+
+## Aşama 8 Doğrulanmış Test Kapsamı
+
+- **Backend (`pytest` — 60/60 Geçti, SQLite `sqlite+aiosqlite`, tümü `SIMULATION` sınıflı):** `test_unified_approvals.py` (merkezi onay yaşam döngüsü, öz-onay engelleme `403`, SHA-256 yük bağlama & replay koruması `409`, eskalasyon, iptal, çapraz tenant izolasyonu ve Voice CRM onay köprüsü), `test_security_testing.py` (10/10 kontrollü dahili güvenlik kategorisi, seçilmeyen kategoriler için dürüst `NOT_TESTED`/`executed=false` doğrulaması, AUDITOR salt-okunur RBAC, çapraz tenant izolasyonu), `test_reliability_lab.py` (yerleşik RL-1 paketleri, `SIMULATION_BASED` etiketi, `LIVE` engeli, SHA-256 kanıt raporu ve sıfır PII/sır sızıntısı, özel paket + regresyon fark tespiti `has_regression=True`, audit zincir doğrulaması), `test_migrations.py` (`0001`–`0007` round-trip) ve tüm Aşama 2–7 regresyon testleri.
+- **Statik & Güvenlik Analizi:** `ruff check app tests` (0 hata), `mypy app` (154 dosya, 0 hata), `bandit -r app -q` (0 bulgu), CI YAML & gizli anahtar taraması + ASGI `/api/v1/health/live` duman testi temiz.
+- **Frontend:** `tsc --noEmit` (0 hata), `eslint .` (0 hata), `vitest run` (20/20 test / 7 dosya), `vite build` başarılı.
+- **Dürüstlük Sınırı:** Tüm dahili güvenlik testleri ve RL-1 değerlendirmeleri izole yerel `SIMULATION` hedefleri üzerinde SQLite ile çalıştırılmıştır; harici canlı LLM sağlayıcıları, harici penetrasyon testleri ve yerel PostgreSQL 16 çalışma zamanı doğrulanmamıştır.

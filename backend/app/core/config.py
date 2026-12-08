@@ -90,6 +90,12 @@ class Settings(BaseSettings):
     voice_external_telephony_enabled: bool = False
     notification_webhook_max_retries: int = Field(default=2, ge=0, le=5)
 
+    # Stage 8: Unified Human Approval Center, Security Testing Center & AI Reliability Lab (RL-1)
+    approval_default_ttl_minutes: int = Field(default=30, ge=1, le=10080)
+    approval_escalation_after_minutes: int = Field(default=15, ge=1, le=10080)
+    security_testing_allow_external_targets: bool = False
+    reliability_lab_max_cases_per_run: int = Field(default=50, ge=1, le=200)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _parse_cors_origins(cls, value: object) -> list[str]:

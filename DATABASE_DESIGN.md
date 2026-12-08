@@ -121,3 +121,12 @@ erDiagram
 - **Modül 11 (WhatsApp Business Hub):** `whatsapp_accounts`, `whatsapp_templates`, `whatsapp_consents`, `whatsapp_conversations`, `whatsapp_messages`.
 - **Modül 12 (Voice AI & Telephony):** `voice_sessions`, `voice_transcript_segments`.
 - **Doğrulama:** `0001`–`0006` `upgrade head -> downgrade base -> upgrade head` yerel SQLite (`sqlite+aiosqlite`) üzerinde doğrulandı; PostgreSQL 16 + `pgvector` uyumluluğu korunmuştur (yerel PostgreSQL çalışma zamanı kurulmamıştır).
+
+---
+
+## Aşama 8 Şema Eklentisi (`0007_stage8_approvals_security_reliability`)
+
+- **Modül 16 (Unified Human Approval Center):** `unified_approval_requests`, `unified_approval_events`.
+- **Modül 22 (Security Testing Center):** `security_test_runs`, `security_test_results`.
+- **Modül 28 (NEXORA AI Reliability Lab RL-1):** `reliability_suites`, `reliability_runs`, `reliability_case_results`, `reliability_reports`.
+- **Doğrulama:** `0001`–`0007` `upgrade head -> downgrade base -> upgrade head` yerel SQLite (`sqlite+aiosqlite`) üzerinde doğrulandı; PostgreSQL 16 çalışma zamanı CI/PostgreSQL ortamına aittir.

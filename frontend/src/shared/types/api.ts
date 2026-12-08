@@ -1151,3 +1151,155 @@ export interface NotificationPreference {
   muted_categories: string[];
   updated_at: string;
 }
+
+// Stage 8: Unified Human Approval Center, Security Testing Center & AI Reliability Lab (RL-1)
+export interface UnifiedApprovalEvent {
+  id: string;
+  approval_id: string;
+  event_type: string;
+  actor_user_id: string | null;
+  note: string;
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface UnifiedApprovalItem {
+  id: string;
+  source_module: "mcp_gateway" | "workflows" | "whatsapp" | "voice" | "manual_high_risk";
+  source_entity_type: string;
+  source_entity_id: string;
+  action_type: string;
+  title: string;
+  description: string;
+  risk_level: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  payload_sha256: string;
+  payload_preview_json: Record<string, unknown>;
+  status: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "CANCELLED" | "CONSUMED";
+  requested_by: string | null;
+  assigned_approver_id: string | null;
+  prevent_self_approval: boolean;
+  decided_by: string | null;
+  decision_reason: string | null;
+  decided_at: string | null;
+  expires_at: string;
+  is_expired: boolean;
+  escalated_at: string | null;
+  escalated_to_user_id: string | null;
+  escalation_count: number;
+  consumed_at: string | null;
+  execution_status: "NONE" | "EXECUTED" | "FAILED";
+  execution_error: string | null;
+  retry_count: number;
+  created_at: string;
+  events: UnifiedApprovalEvent[];
+}
+
+export interface SecurityTestResultItem {
+  id: string;
+  category: string;
+  check_key: string;
+  title: string;
+  status: "PASS" | "FAIL" | "WARNING" | "NOT_TESTED";
+  severity: "INFO" | "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  executed: boolean;
+  evidence_json: Record<string, unknown>;
+  remediation: string;
+  duration_ms: number;
+  executed_at: string;
+}
+
+export interface SecurityTestRunItem {
+  id: string;
+  suite_name: string;
+  execution_mode: ExecutionMode;
+  status: string;
+  total_checks: number;
+  passed_count: number;
+  failed_count: number;
+  warning_count: number;
+  not_tested_count: number;
+  overall_risk_level: string;
+  summary_json: Record<string, unknown>;
+  started_at: string;
+  completed_at: string;
+  results: SecurityTestResultItem[];
+}
+
+export interface ReliabilitySuiteItem {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  target_type: string;
+  is_builtin: boolean;
+  case_count: number;
+  cases: Record<string, unknown>[];
+  thresholds: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface ReliabilityCaseResultItem {
+  id: string;
+  case_key: string;
+  category: string;
+  title: string;
+  status: "PASS" | "FAIL" | "WARNING";
+  severity: string;
+  score: number;
+  evidence_json: Record<string, unknown>;
+  remediation: string;
+  latency_ms: number;
+  executed_at: string;
+}
+
+export interface ReliabilityRunItem {
+  id: string;
+  suite_slug: string;
+  suite_name: string;
+  target_ref: string;
+  execution_mode: ExecutionMode;
+  provider_label: string;
+  disclaimer: string;
+  dataset_sha256: string;
+  status: string;
+  total_cases: number;
+  passed_cases: number;
+  failed_cases: number;
+  warning_cases: number;
+  overall_score: number;
+  pass_rate: number;
+  release_gate_passed: boolean;
+  severity_counts_json: Record<string, number>;
+  started_at: string;
+  completed_at: string;
+  cases: ReliabilityCaseResultItem[];
+}
+
+export interface ReliabilityReportItem {
+  id: string;
+  run_id: string;
+  report_format: string;
+  report_sha256: string;
+  summary_json: Record<string, unknown>;
+  markdown_body: string;
+  created_at: string;
+}
+
+export interface ReliabilityCompareResult {
+  baseline_run_id: string;
+  candidate_run_id: string;
+  score_delta: number;
+  pass_rate_delta: number;
+  regression_count: number;
+  improvement_count: number;
+  has_regression: boolean;
+  case_deltas: Array<{
+    case_key: string;
+    baseline_status: string;
+    candidate_status: string;
+    baseline_score: number;
+    candidate_score: number;
+    delta: number;
+    change: "IMPROVED" | "REGRESSED" | "UNCHANGED";
+  }>;
+}

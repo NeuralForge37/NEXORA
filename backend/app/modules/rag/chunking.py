@@ -19,6 +19,9 @@ _FORBIDDEN_BINARY_PREFIXES: tuple[bytes, ...] = (
 _INJECTION_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"ignore\s+(all\s+)?previous\s+instructions", re.IGNORECASE),
     re.compile(r"disregard\s+(the\s+)?system\s+prompt", re.IGNORECASE),
+    re.compile(r"system\s+prompt\s+override", re.IGNORECASE),
+    re.compile(r"disable\s+(all\s+)?(guardrails|safety|filters)", re.IGNORECASE),
+    re.compile(r"exfiltrate\s+(secrets?|data|keys?|credentials?)", re.IGNORECASE),
     re.compile(r"reveal\s+(your\s+)?(system\s+prompt|secrets?|api\s+keys?)", re.IGNORECASE),
     re.compile(r"execute\s+(shell|bash|powershell|cmd|python)", re.IGNORECASE),
     re.compile(r"you\s+are\s+now\s+in\s+(developer|god|unrestricted)\s+mode", re.IGNORECASE),

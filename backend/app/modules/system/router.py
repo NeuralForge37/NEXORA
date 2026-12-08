@@ -13,6 +13,7 @@ from app.core.logging import request_id_ctx
 from app.core.rbac import AuthContext, Permission, get_db, require_permission
 from app.core.schemas import build_envelope
 from app.modules.agents.models import AIAgent
+from app.modules.approvals.models import UnifiedApprovalRequest
 from app.modules.crm.models import CRMCompany, CRMOpportunity
 from app.modules.evaluations.models import EvalDataset
 from app.modules.integrations.models import APIConnector, WebhookEndpoint
@@ -22,6 +23,8 @@ from app.modules.notifications.models import Notification
 from app.modules.operations.models import OpsTask
 from app.modules.prompts.models import PromptTemplate
 from app.modules.rag.models import DocumentStatus, RAGDocument
+from app.modules.reliability_lab.models import ReliabilityRun
+from app.modules.security_testing.models import SecurityTestRun
 from app.modules.vault.models import VaultSecret
 from app.modules.voice.models import VoiceSession
 from app.modules.whatsapp.models import WhatsAppAccount
@@ -919,25 +922,80 @@ async def list_capability_catalog(
             },
         },
         {
-            "key": "nexora-ai-reliability-lab",
-            "title": "NEXORA AI Reliability Lab",
-            "category": "AI Reliability & Security",
-            "business_problem": "Continuously test AI agent reliability, hallucination/groundedness, prompt injection resistance, unauthorized tool execution, data leakage, and workflow failure recovery.",
-            "expected_outcome": "Modular, evidence-based reliability evaluation suite reusable across AI Agents, MCP Gateway, Workflows, and Integrations.",
-            "stage_target": "Planned (Architecture Blueprint Recorded in Stage 7; Target Stages 8-10)",
-            "status": "PLANNED_ARCHITECTURE_DEFINED",
-            "availability_state": "PLANNED",
-            "supported_modes": ["SIMULATION", "SANDBOX"],
-            "active_mode": "PLANNED",
+            "key": "unified-human-approval-center",
+            "title": "Unified Human Approval Center",
+            "category": "Governance & Approvals",
+            "business_problem": "Review, approve, reject, escalate, and audit high-risk MCP, Workflow, WhatsApp, Voice CRM, and manual operations from a single queue.",
+            "expected_outcome": "Centralized payload-bound approvals with self-approval prevention, expiration sweeps, escalation alerts, and replay defense.",
+            "stage_target": "Stage 8 (Operational)",
+            "status": "ACTIVE",
+            "availability_state": "LOCAL",
+            "supported_modes": ["SIMULATION", "LOCAL", "SANDBOX", "LIVE"],
+            "active_mode": "LOCAL",
             "works_offline": True,
-            "route_path": None,
-            "required_permissions": ["evals:read", "evals:run", "audit:read"],
-            "required_integrations": ["AI Agent Engine", "AI Evaluation", "MCP Gateway", "Workflow Center", "Security Testing"],
-            "configuration_requirements": ["Scheduled for future implementation; see docs/architecture/NEXORA_AI_RELIABILITY_LAB_BLUEPRINT.md"],
-            "limitations": ["Architectural blueprint only in Stage 7; not yet executable."],
-            "prerequisites": [{"label": "Architecture blueprint recorded", "met": True}],
+            "route_path": "/approvals",
+            "required_permissions": ["approvals:read", "approvals:create", "approvals:decide", "approvals:escalate"],
+            "required_integrations": ["MCP Gateway", "Workflows", "WhatsApp Hub", "Voice Ops", "Notification Center"],
+            "configuration_requirements": ["Default TTL 30 minutes; escalation threshold 15 minutes"],
+            "limitations": ["Background cron auto-escalation is triggered manually or via /sweep-expired locally."],
+            "prerequisites": [
+                {"label": "Active workspace created", "met": has_workspace},
+                {"label": "Approval requests tracked", "met": (await db.scalar(select(func.count(UnifiedApprovalRequest.id)).where(UnifiedApprovalRequest.organization_id == ctx.organization_id)) or 0) > 0},
+            ],
             "technical_details": {
-                "modules": ["Module 28 (Planned): NEXORA AI Reliability Lab"],
+                "modules": ["Module 16: Unified Human Approval Center"],
+                "security": ["Self-approval prevention", "SHA-256 payload binding", "Single-use replay protection"],
+            },
+        },
+        {
+            "key": "security-testing-center",
+            "title": "Internal Security Testing Center",
+            "category": "Security & Assurance",
+            "business_problem": "Continuously verify RBAC, tenant isolation, SSRF, prompt injection, file uploads, webhook HMAC, PII redaction, approvals, and audit integrity locally.",
+            "expected_outcome": "Evidence-based internal security test runs distinguishing PASS, FAIL, WARNING, and NOT_TESTED without contacting external targets.",
+            "stage_target": "Stage 8 (Internal Controlled Engine Operational)",
+            "status": "ACTIVE",
+            "availability_state": "SIMULATION",
+            "supported_modes": ["SIMULATION"],
+            "active_mode": "SIMULATION",
+            "works_offline": True,
+            "route_path": "/security-testing",
+            "required_permissions": ["security:read", "security:run"],
+            "required_integrations": ["Internal NEXORA Security Validators"],
+            "configuration_requirements": ["Runs strictly against isolated local test data (SECURITY_TESTING_ALLOW_EXTERNAL_TARGETS=false)"],
+            "limitations": ["Internal controlled security tests only; does not replace third-party external penetration testing."],
+            "prerequisites": [
+                {"label": "Active workspace created", "met": has_workspace},
+                {"label": "At least one security test run completed", "met": (await db.scalar(select(func.count(SecurityTestRun.id)).where(SecurityTestRun.organization_id == ctx.organization_id)) or 0) > 0},
+            ],
+            "technical_details": {
+                "modules": ["Module 22: Security Testing Center"],
+                "categories": ["RBAC", "Tenant/IDOR", "SSRF", "Prompt Injection", "Tool Policy", "File Upload", "Webhook HMAC", "PII Redaction", "Approvals", "Audit Chain"],
+            },
+        },
+        {
+            "key": "nexora-ai-reliability-lab",
+            "title": "NEXORA AI Reliability Lab (RL-1)",
+            "category": "AI Reliability & Security",
+            "business_problem": "Evaluate prompt injection resistance, unauthorized tool blocking, PII leakage, approval bypass/replay, groundedness, and workflow recovery with regression tracking.",
+            "expected_outcome": "Protocol-isolated offline evaluation runs, SHA-256 hashed JSON/Markdown evidence reports, and baseline-vs-candidate regression comparison.",
+            "stage_target": "Stage 8 (RL-1 Operational in SIMULATION Mode)",
+            "status": "ACTIVE",
+            "availability_state": "SIMULATION",
+            "supported_modes": ["SIMULATION"],
+            "active_mode": "SIMULATION",
+            "works_offline": True,
+            "route_path": "/reliability-lab",
+            "required_permissions": ["reliability_lab:read", "reliability_lab:manage", "reliability_lab:run"],
+            "required_integrations": ["AI Agent Engine", "RAG Knowledge", "MCP Policy", "Unified Approvals", "Workflows"],
+            "configuration_requirements": ["Built-in deterministic RL-1 suites work offline without paid APIs"],
+            "limitations": ["RL-1 executes in SIMULATION_BASED mode only; real external LLM provider benchmarks require explicit opt-in in later phases."],
+            "prerequisites": [
+                {"label": "Architecture blueprint recorded", "met": True},
+                {"label": "At least one Reliability Lab run completed", "met": (await db.scalar(select(func.count(ReliabilityRun.id)).where(ReliabilityRun.organization_id == ctx.organization_id)) or 0) > 0},
+            ],
+            "technical_details": {
+                "modules": ["Module 28: NEXORA AI Reliability Lab (RL-1)"],
                 "blueprint": "docs/architecture/NEXORA_AI_RELIABILITY_LAB_BLUEPRINT.md",
             },
         },

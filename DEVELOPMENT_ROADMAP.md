@@ -100,3 +100,12 @@ Her aşama, giriş ve çıkış kabul kriterleri doğrulanmadan bir sonraki aşa
 - **Tamamlanan Kapsam:** Modül 11 (WhatsApp Business Communication Hub + Meta Cloud API adaptörü), Modül 12 (Voice AI & Telephony Operations — rıza/PII/yerel ses/onaylı CRM) ve Modül 20 (Omnichannel Notification Center + Aşama 6 `emit_notification_event` bağlantısı) `SIMULATION` varsayılanıyla tamamlandı; **56/56** SQLite backend pytest, **17/17** frontend Vitest, Alembic `0001`–`0006` round-trip, `ruff`, `mypy` (133 dosya) ve `bandit` ile doğrulandı.
 - **Gelecek Birinci Sınıf Modül Kararı — Modül 28 (`NEXORA AI Reliability Lab`):** NEXORA'yı bir AI İş Otomasyonu, Güvenlik ve Güvenilirlik Platformuna dönüştürmek üzere modüler ve ileride bağımsız yeniden kullanılabilir `NEXORA AI Reliability Lab` mimari planı (`docs/architecture/NEXORA_AI_RELIABILITY_LAB_BLUEPRINT.md`) kaydedildi. Uygulama fazları Aşama 8 (adversarial/güvenlik/MCP/injection/sızıntı kapısı), Aşama 9 (iş akışı hata/kurtarma, groundedness, gecikme/token/maliyet regresyonu) ve Aşama 10 (UI + bağımsız CLI doğrulaması) içine kademeli olarak yerleştirilmiştir.
 - **Sonraki Aşama:** Aşama 8 — Security Testing Center, Full Human Approval Center & AI Reliability Lab Phase RL-1 (Modül 16 tam sürüm, Modül 22, Modül 28 Faz RL-1).
+
+
+---
+
+## Aşama 8 Tamamlanma Notu (2026-12-08)
+
+- **Tamamlanan Kapsam:** Modül 16 (Unified Human Approval Center — MCP/Workflows/WhatsApp/Voice köprüleri, öz-onay engelleme, SHA-256 yük bağlama, eskalasyon, replay koruması ve süre aşımı taraması), Modül 22 (Internal Security Testing Center — 10 kontrollü dahili kategori ve dürüst `NOT_TESTED` raporlaması) ve Modül 28 (NEXORA AI Reliability Lab RL-1 — `Protocol` yalıtımlı koşucu, 6 değerlendirme boyutu, SHA-256 kanıt raporları ve regresyon karşılaştırması) tamamlandı.
+- **Doğrulama:** **60/60** SQLite backend pytest (Aşama 2–8 + Alembic `0001`–`0007` round-trip), **20/20** frontend Vitest, `ruff`, `mypy` (154 dosya), `bandit`, `tsc`, `eslint` ve `vite build` yeşil.
+- **Sonraki Aşama:** Aşama 9 — Reliability & Observability + AI Reliability Lab Phase RL-2 (Modül 17: DLQ/Circuit Breaker/Retry, Modül 21: Monitoring & Observability, Modül 25 & 1 tam metrikler, Modül 28 RL-2 gecikme/token/maliyet regresyonu).

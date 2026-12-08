@@ -993,6 +993,39 @@ class MCPGatewayService:
                 )
                 db.add(appr)
                 await db.flush()
+                from app.modules.approvals.models import (
+                    ApprovalRiskLevel,
+                    ApprovalSourceModule,
+                )
+                from app.modules.approvals.schemas import UnifiedApprovalCreateRequest
+                from app.modules.approvals.service import UnifiedApprovalService
+
+                await UnifiedApprovalService.register_request(
+                    db,
+                    ctx=ctx,
+                    payload=UnifiedApprovalCreateRequest(
+                        workspace_id=effective_ws,
+                        source_module=ApprovalSourceModule.MCP_GATEWAY,
+                        source_entity_type="mcp_approval_request",
+                        source_entity_id=appr.id,
+                        action_type=tool.namespaced_name,
+                        title=f"MCP tool execution: {tool.namespaced_name}",
+                        description=appr.action_summary,
+                        risk_level=(
+                            ApprovalRiskLevel.CRITICAL
+                            if tool.risk_class in {"DESTRUCTIVE", "FINANCIAL_OR_HIGH_IMPACT"}
+                            else ApprovalRiskLevel.HIGH
+                        ),
+                        payload=redacted_args,
+                        prevent_self_approval=True,
+                        idempotency_key=f"mcp:{appr.id}",
+                    ),
+                    settings=settings,
+                    payload_sha256_override=args_sha,
+                    expires_at_override=appr.expires_at,
+                    commit=False,
+                    emit_notification=False,
+                )
 
                 rec = MCPExecutionRecord(
                     id=new_uuid(),

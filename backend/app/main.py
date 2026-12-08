@@ -16,6 +16,7 @@ from app.core.middleware import RequestContextMiddleware
 from app.core.rate_limit import InMemorySlidingWindowLimiter
 from app.core.security import AES256GCMEnvelopeCipher
 from app.modules.agents.router import router as agents_router
+from app.modules.approvals.router import router as approvals_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import auth_router, org_router, rbac_router
 from app.modules.crm.router import router as crm_router
@@ -29,7 +30,9 @@ from app.modules.notifications.router import router as notifications_router
 from app.modules.operations.router import router as ops_router
 from app.modules.prompts.router import router as prompts_router
 from app.modules.rag.router import router as rag_router
+from app.modules.reliability_lab.router import router as reliability_lab_router
 from app.modules.reports.router import router as reports_router
+from app.modules.security_testing.router import router as security_testing_router
 from app.modules.system.router import system_router
 from app.modules.vault.router import router as vault_router
 from app.modules.voice.router import router as voice_router
@@ -102,6 +105,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(notifications_router)
     api_v1.include_router(whatsapp_router)
     api_v1.include_router(voice_router)
+    api_v1.include_router(approvals_router)
+    api_v1.include_router(security_testing_router)
+    api_v1.include_router(reliability_lab_router)
     app.include_router(api_v1)
 
     return app

@@ -19,7 +19,10 @@ import {
   Plug,
   ScrollText,
   Settings,
+  ShieldAlert,
+  ShieldCheck,
   Store,
+  UserCheck,
   Webhook,
 } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
@@ -161,6 +164,27 @@ export function AppShell() {
             <NavLink to="/notifications" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
               <Bell size={17} />
               <span>Notifications</span>
+            </NavLink>
+          )}
+
+          {hasPermission("approvals:read") && (
+            <NavLink to="/approvals" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <UserCheck size={17} />
+              <span>Approvals</span>
+            </NavLink>
+          )}
+
+          {hasPermission("security:read") && (
+            <NavLink to="/security-testing" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <ShieldAlert size={17} />
+              <span>Security Center</span>
+            </NavLink>
+          )}
+
+          {hasPermission("reliability_lab:read") && (
+            <NavLink to="/reliability-lab" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <ShieldCheck size={17} />
+              <span>AI Reliability Lab</span>
             </NavLink>
           )}
 

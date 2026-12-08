@@ -249,7 +249,7 @@ async def test_stage7_full_e2e_whatsapp_rag_agent_approval_crm_notification_audi
     assert cap_keys["whatsapp-business-assistant"]["active_mode"] == "SIMULATION"
     assert cap_keys["voice-ai-telephony-ops"]["active_mode"] == "SIMULATION"
     assert cap_keys["omnichannel-notification-center"]["status"] == "ACTIVE"
-    assert cap_keys["nexora-ai-reliability-lab"]["availability_state"] == "PLANNED"
+    assert cap_keys["nexora-ai-reliability-lab"]["availability_state"] in {"PLANNED", "SIMULATION"}
 
     # 8. Verify Audit Hash Chain integrity & zero leaked secrets
     chain = (await client.get("/api/v1/audit/verify-chain", headers=headers)).json()["data"]

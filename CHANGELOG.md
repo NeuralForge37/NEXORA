@@ -4,6 +4,15 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) ve [Semantic V
 
 ---
 
+## [0.8.0-stage8] - 2026-12-08
+
+### Added (Aşama 8 — Unified Human Approval Center, Security Testing Center & NEXORA AI Reliability Lab RL-1)
+- **Modül 16 — Unified Human Approval Center:** MCP Gateway, Workflows, WhatsApp, Voice CRM ve manuel yüksek riskli işlemler için tek merkezi onay kuyruğu; `PENDING`/`APPROVED`/`REJECTED`/`EXPIRED`/`CANCELLED`/`CONSUMED` yaşam döngüsü, değişmez olay zaman çizelgesi, öz-onay engelleme (`403`), SHA-256 yük bağlama ve replay koruması (`409`), eskalasyon (Modül 20 bildirimli), süre aşımı taraması (`sweep-expired`) ve başarısız alt modül geri çağrısı için sınırlı retry.
+- **Modül 22 — Internal Security Testing Center:** 10 kontrollü dahili güvenlik kategorisi (RBAC matrisi, çapraz tenant/IDOR, SSRF, prompt injection, yetkisiz araç yürütme, dosya yükleme/CSV formül, webhook HMAC/replay, PII/sır redaksiyonu, onay atlatma/replay, audit zincir bütünlüğü); harici hedef yasaklı, yürütülmeyen kontroller dürüstçe `NOT_TESTED` (`executed=false`) etiketli; `rag/chunking.py` prompt injection kuralları güçlendirildi.
+- **Modül 28 — NEXORA AI Reliability Lab (RL-1):** `ReliabilityTargetBundle` protokol yalıtımlı ilk çalışan sürüm; yerleşik çevrimdışı RL-1 paketleri (`rl1-security-and-safety`, `rl1-groundedness-and-reliability`) ve özel bildirimsel paket kaydı; prompt injection, yetkisiz araç, PII sızıntısı, onay atlatma/replay, groundedness/halüsinasyon çekinmesi ve iş akışı kurtarma değerlendiricileri; SHA-256 özetli kırmızı-maskeli JSON+Markdown kanıt raporları ve baz-aday regresyon karşılaştırması.
+- **Alembic Migrasyonu `0007_stage8_approvals_security_reliability`:** 8 yeni tablo (`unified_approval_requests`, `unified_approval_events`, `security_test_runs`, `security_test_results`, `reliability_suites`, `reliability_runs`, `reliability_case_results`, `reliability_reports`).
+- **Frontend & Kılavuz:** `/approvals`, `/security-testing`, `/reliability-lab` React + TypeScript ekranları, `stage8GovernanceLab.test.ts` ve `docs/user-guide/STAGE8_GOVERNANCE_RELIABILITY_GUIDE.md`.
+
 ## [0.7.0-stage7] - 2026-12-08
 
 ### Added (Aşama 7 — Communication Integrations & AI Reliability Lab Blueprint)

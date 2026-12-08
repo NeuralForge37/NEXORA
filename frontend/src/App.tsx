@@ -3,6 +3,7 @@ import { AppShell } from "./app/AppShell";
 import { AuthProvider } from "./app/AuthContext";
 import { ProtectedRoute } from "./app/ProtectedRoute";
 import { AgentsPage } from "./modules/agents/AgentsPage";
+import { ApprovalsPage } from "./modules/approvals/ApprovalsPage";
 import { AuditPage } from "./modules/audit/AuditPage";
 import { LoginPage } from "./modules/auth/LoginPage";
 import { RegisterPage } from "./modules/auth/RegisterPage";
@@ -18,7 +19,9 @@ import { NotificationsPage } from "./modules/notifications/NotificationsPage";
 import { OperationsPage } from "./modules/operations/OperationsPage";
 import { PromptStudioPage } from "./modules/prompts/PromptStudioPage";
 import { KnowledgePage } from "./modules/rag/KnowledgePage";
+import { ReliabilityLabPage } from "./modules/reliability_lab/ReliabilityLabPage";
 import { ReportsPage } from "./modules/reports/ReportsPage";
+import { SecurityTestingPage } from "./modules/security_testing/SecurityTestingPage";
 import { SettingsPage } from "./modules/settings/SettingsPage";
 import { VaultPage } from "./modules/vault/VaultPage";
 import { VoiceOpsPage } from "./modules/voice/VoiceOpsPage";
@@ -60,6 +63,9 @@ export function App() {
             <Route path="whatsapp" element={<WhatsAppHubPage />} />
             <Route path="voice" element={<VoiceOpsPage />} />
             <Route path="notifications" element={<NotificationsPage />} />
+            <Route path="approvals" element={<ApprovalsPage />} />
+            <Route path="security-testing" element={<SecurityTestingPage />} />
+            <Route path="reliability-lab" element={<ReliabilityLabPage />} />
             <Route path="workspaces" element={<WorkspacesPage />} />
             <Route path="vault" element={<VaultPage />} />
             <Route path="audit" element={<AuditPage />} />
