@@ -33,7 +33,6 @@ import {
   ScrollText,
   Search,
   Settings,
-  Shield,
   ShieldAlert,
   ShieldCheck,
   Store,
@@ -338,17 +337,10 @@ export function AppShell() {
             visible: hasPermission("support:read"),
             keywords: "support diagnostics help destek",
           },
-          {
-            to: "/owner-console",
-            label: t("nav.ownerConsole"),
-            icon: <Shield size={16} />,
-            visible: Boolean(user?.is_platform_owner),
-            keywords: "owner admin analytics capacity sahip konsolu",
-          },
         ],
       },
     ],
-    [hasPermission, t, tx, user?.is_platform_owner]
+    [hasPermission, t, tx]
   );
 
   const paletteItems: CommandPaletteItem[] = useMemo(() => {

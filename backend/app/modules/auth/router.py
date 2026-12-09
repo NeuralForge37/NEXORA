@@ -80,7 +80,7 @@ def _verify_csrf_origin(request: Request) -> None:
         raise ForbiddenError("Cross-site cookie authentication request rejected.")
 
     settings = request.app.state.settings
-    allowed_origins = {o.rstrip("/").lower() for o in settings.cors_origins if o}
+    allowed_origins = {o.rstrip("/").lower() for o in settings.all_allowed_origins if o}
     if request.url.scheme and request.url.netloc:
         allowed_origins.add(f"{request.url.scheme}://{request.url.netloc}".lower())
 

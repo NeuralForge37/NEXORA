@@ -9,15 +9,19 @@
 secrets/
 credentials.json
 service-account*.json
+*.cookie
+cookies.txt
 
 # Databases & Local Runtime State
 *.sqlite
 *.sqlite3
+*.sqlite-journal
 *.db
 *.db-journal
 *.db-wal
 *.db-shm
 data/
+backups/
 uploads/
 quarantine/
 
@@ -41,6 +45,8 @@ build/
 node_modules/
 frontend/dist/
 frontend/build/
+owner-console/dist/
+owner-console/build/
 coverage/
 *.tsbuildinfo
 npm-debug.log*
@@ -57,3 +63,6 @@ desktop.ini
 # Local Backup Files (preserved locally, excluded from Git)
 *.bak
 *.orig
+
+# Local Acceptance Evidence Screenshots (excluded from Git)
+acceptance_evidence/

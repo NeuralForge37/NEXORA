@@ -486,12 +486,10 @@ class GoogleOAuthService:
                 "Sign in with your password first and explicitly link Google from Account Settings."
             )
 
-        # 3. Brand-new Google user -> check beta capacity unless server-listed owner
-        is_owner_email = normalized_email in settings.owner_emails_set
-        if not is_owner_email:
-            from app.modules.beta_controls.service import BetaControlsService
+        # 3. Brand-new Google user -> always standard/beta tenant account (NEVER Platform Owner)
+        from app.modules.beta_controls.service import BetaControlsService
 
-            await BetaControlsService.enforce_beta_signup_capacity(db)
+        await BetaControlsService.enforce_beta_signup_capacity(db)
 
         display_name = identity.full_name.strip() or normalized_email.split("@")[0]
         org_name = f"{display_name}'s Workspace"
@@ -510,15 +508,15 @@ class GoogleOAuthService:
         )
         # Generate an unusable high-entropy password hash for OAuth-only users
         unusable_pw_hash = hash_password(secrets.token_urlsafe(48))
-        assigned_tier = AccountTier.OWNER.value if is_owner_email else AccountTier.BETA.value
-        assigned_role = RoleName.SUPER_ADMIN.value if is_owner_email else RoleName.TENANT_ADMIN.value
+        assigned_tier = AccountTier.BETA.value
+        assigned_role = RoleName.TENANT_ADMIN.value
         user = User(
             id=new_uuid(),
             email=normalized_email,
             full_name=display_name[:120],
             password_hash=unusable_pw_hash,
             status=UserStatus.ACTIVE.value,
-            is_super_admin=is_owner_email,
+            is_super_admin=False,
             account_tier=assigned_tier,
             auth_provider=AuthProviderType.GOOGLE.value,
             google_sub=identity.sub,

@@ -497,21 +497,14 @@ async def get_current_context(
 
     role = RoleName(membership.role)
     account_tier = getattr(user, "account_tier", "STANDARD") or "STANDARD"
-    is_explicit_owner = (
+    # Strict server-side Platform Owner authorization:
+    # Owner privileges are granted ONLY to explicitly bootstrapped Owner / SUPER_ADMIN accounts.
+    # Ordinary users and TENANT_ADMIN organization administrators NEVER receive Owner authority.
+    is_platform_owner = (
         bool(user.is_super_admin)
         or role == RoleName.SUPER_ADMIN
         or account_tier == "OWNER"
-        or (user.email.strip().lower() in settings.owner_emails_set)
     )
-    # Preserve existing local developer owner experience on existing local SQLite DB
-    # without weakening test, staging, or production authorization boundaries.
-    is_local_dev_owner = (
-        settings.app_env == "development"
-        and not settings.beta_mode_enabled
-        and account_tier != "BETA"
-        and role == RoleName.TENANT_ADMIN
-    )
-    is_platform_owner = is_explicit_owner or is_local_dev_owner
     permissions = frozenset(Permission) if is_platform_owner else get_permissions_for_role(role)
     req_id = getattr(request.state, "request_id", request_id_ctx.get())
     request.state.organization_id = organization.id

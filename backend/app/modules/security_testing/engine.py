@@ -126,13 +126,14 @@ def _check_rbac_matrix() -> ExecutedSecurityCheck:
 async def _check_cross_tenant_idor(db: AsyncSession, ctx: AuthContext) -> ExecutedSecurityCheck:
     started = time.perf_counter()
     # 1. Verify tenant-scoped tables include organization_id column
-    # Legitimately global (non-tenant) tables: organizations, users, alembic_version,
-    # pre-authentication oauth_login_states, and platform-owner singleton beta_capacity_config.
+    # Legitimately global / pre-auth user-scoped tables: organizations, users, alembic_version,
+    # pre-authentication oauth_login_states, password_reset_tokens, and platform-owner singleton beta_capacity_config.
     global_exempt = {
         "organizations",
         "users",
         "alembic_version",
         "oauth_login_states",
+        "password_reset_tokens",
         "beta_capacity_config",
     }
     missing_org_col = [

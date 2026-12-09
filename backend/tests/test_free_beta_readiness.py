@@ -20,6 +20,7 @@ from app.core.rate_limit import RedisSlidingWindowLimiter
 from app.main import create_app
 from app.modules.auth.google_oauth import VerifiedGoogleIdentity
 from app.modules.auth.models import OAuthLoginState
+from app.modules.owner_admin.bootstrap import bootstrap_platform_owner
 from app.modules.vault.models import VaultSecret, VaultSecretValue
 
 
@@ -91,6 +92,34 @@ async def _register_user(
         },
     )
     assert resp.status_code == 201, resp.text
+    data = resp.json()["data"]
+    return {
+        "headers": {"Authorization": f"Bearer {data['tokens']['access_token']}"},
+        "tokens": data["tokens"],
+        "user": data["user"],
+        "org_id": data["user"]["active_organization"]["id"],
+    }
+
+
+async def _bootstrap_and_login_owner(
+    app: Any,
+    client: AsyncClient,
+    *,
+    email: str = "owner@nexora.test",
+    org_name: str = "Owner HQ",
+    password: str = "OwnerStrongPass!234",
+) -> dict[str, Any]:
+    async with app.state.db_manager.session_factory() as db:
+        await bootstrap_platform_owner(
+            db,
+            settings=app.state.settings,
+            email=email,
+            password=password,
+            full_name="Platform Owner",
+            organization_name=org_name,
+        )
+    resp = await client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    assert resp.status_code == 200, resp.text
     data = resp.json()["data"]
     return {
         "headers": {"Authorization": f"Bearer {data['tokens']['access_token']}"},
@@ -300,7 +329,7 @@ async def test_byok_encryption_tenant_isolation_revocation_deletion_and_no_platf
     app, cm = await _init_app(settings)
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            owner = await _register_user(client, email="owner@nexora.test", org_name="Owner HQ")
+            owner = await _bootstrap_and_login_owner(app, client, email="owner@nexora.test", org_name="Owner HQ")
             beta_a = await _register_user(client, email="beta.a@example.test", org_name="Beta A Org")
             beta_b = await _register_user(client, email="beta.b@example.test", org_name="Beta B Org")
 
@@ -514,7 +543,7 @@ async def test_owner_full_access_analytics_beta_quotas_concurrency_and_cross_ten
     app, cm = await _init_app(settings)
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            owner = await _register_user(client, email="owner@nexora.test", org_name="Owner HQ")
+            owner = await _bootstrap_and_login_owner(app, client, email="owner@nexora.test", org_name="Owner HQ")
             beta1 = await _register_user(client, email="beta1@example.test", org_name="Beta 1 Org")
             beta2 = await _register_user(client, email="beta2@example.test", org_name="Beta 2 Org")
 
@@ -664,7 +693,7 @@ async def test_owner_full_access_analytics_beta_quotas_concurrency_and_cross_ten
 
 @pytest.mark.simulation
 async def test_local_development_owner_experience_preserved(tmp_path) -> None:
-    """Ensure existing local developer workflow (app_env=development, beta_mode=False) keeps full access."""
+    """Ensure TENANT_ADMIN never auto-escalates to Owner in dev, while bootstrapped Owner retains full access."""
     settings = _make_beta_settings(
         tmp_path,
         app_env="development",
@@ -674,14 +703,21 @@ async def test_local_development_owner_experience_preserved(tmp_path) -> None:
     app, cm = await _init_app(settings)
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            local_dev = await _register_user(
-                client, email="local.dev@company.local", org_name="Local Dev Org"
+            tenant_admin = await _register_user(
+                client, email="local.tenant@company.local", org_name="Local Tenant Org"
             )
-            assert local_dev["user"]["is_platform_owner"] is True
-            assert local_dev["user"]["is_beta_user"] is False
-            an = await client.get("/api/v1/owner/analytics", headers=local_dev["headers"])
+            assert tenant_admin["user"]["is_platform_owner"] is False
+            assert tenant_admin["user"]["is_beta_user"] is False
+            an_forbid = await client.get("/api/v1/owner/analytics", headers=tenant_admin["headers"])
+            assert an_forbid.status_code == 403
+
+            owner = await _bootstrap_and_login_owner(
+                app, client, email="bootstrapped.owner@company.local", org_name="Platform Ops"
+            )
+            assert owner["user"]["is_platform_owner"] is True
+            an = await client.get("/api/v1/owner/analytics", headers=owner["headers"])
             assert an.status_code == 200
-            env_resp = await client.get("/api/v1/system/environment", headers=local_dev["headers"])
+            env_resp = await client.get("/api/v1/system/environment", headers=owner["headers"])
             assert env_resp.status_code == 200
             assert env_resp.json()["data"]["database_connected"] is True
     finally:
@@ -828,7 +864,7 @@ async def test_integration_lifecycle_reauthorize_disconnect_and_support_diagnost
     app, cm = await _init_app(settings)
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            owner = await _register_user(client, email="owner@nexora.test", org_name="Owner HQ")
+            owner = await _bootstrap_and_login_owner(app, client, email="owner@nexora.test", org_name="Owner HQ")
             tenant_a = await _register_user(client, email="int.a@example.test", org_name="Int Org A")
             tenant_b = await _register_user(client, email="int.b@example.test", org_name="Int Org B")
 

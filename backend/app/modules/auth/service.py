@@ -141,21 +141,11 @@ class AuthService:
             raise ForbiddenError("Active organization membership not found.")
 
         account_tier = getattr(user, "account_tier", AccountTier.STANDARD.value) or AccountTier.STANDARD.value
-        owner_emails = settings.owner_emails_set if settings is not None else frozenset()
-        is_explicit_owner = (
+        is_platform_owner = (
             bool(user.is_super_admin)
             or active_role == RoleName.SUPER_ADMIN
             or account_tier == AccountTier.OWNER.value
-            or (user.email.strip().lower() in owner_emails)
         )
-        is_local_dev_owner = (
-            settings is not None
-            and settings.app_env == "development"
-            and not settings.beta_mode_enabled
-            and account_tier != AccountTier.BETA.value
-            and active_role == RoleName.TENANT_ADMIN
-        )
-        is_platform_owner = is_explicit_owner or is_local_dev_owner
         effective_tier = AccountTier.OWNER.value if is_platform_owner else account_tier
         is_beta_user = not is_platform_owner and effective_tier == AccountTier.BETA.value
         role_perms = frozenset(Permission) if is_platform_owner else get_permissions_for_role(active_role)
@@ -238,18 +228,17 @@ class AuthService:
         if slug_exists is not None:
             slug = f"{base_slug}-{secrets.token_hex(3)}"
 
-        is_owner_email = email in settings.owner_emails_set
-        if settings.beta_mode_enabled and not is_owner_email:
+        # Public registration NEVER creates Platform Owner or SUPER_ADMIN accounts.
+        # Owner accounts can only be provisioned via the server-side bootstrap CLI.
+        if settings.beta_mode_enabled:
             from app.modules.beta_controls.service import BetaControlsService
 
             await BetaControlsService.enforce_beta_signup_capacity(db)
 
         assigned_tier = (
-            AccountTier.OWNER.value
-            if is_owner_email
-            else (AccountTier.BETA.value if settings.beta_mode_enabled else AccountTier.STANDARD.value)
+            AccountTier.BETA.value if settings.beta_mode_enabled else AccountTier.STANDARD.value
         )
-        assigned_role = RoleName.SUPER_ADMIN.value if is_owner_email else RoleName.TENANT_ADMIN.value
+        assigned_role = RoleName.TENANT_ADMIN.value
 
         org = Organization(
             id=new_uuid(),
@@ -263,7 +252,7 @@ class AuthService:
             full_name=(payload.full_name or "").strip(),
             password_hash=hash_password(payload.password),
             status=UserStatus.ACTIVE.value,
-            is_super_admin=is_owner_email,
+            is_super_admin=False,
             account_tier=assigned_tier,
             auth_provider=AuthProviderType.PASSWORD.value,
             email_verified=False,

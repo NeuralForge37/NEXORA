@@ -28,7 +28,6 @@ const MCPGatewayPage = lazy(() => import("./modules/mcp_gateway/MCPGatewayPage")
 const NotificationsPage = lazy(() => import("./modules/notifications/NotificationsPage").then((m) => ({ default: m.NotificationsPage })));
 const ObservabilityPage = lazy(() => import("./modules/observability/ObservabilityPage").then((m) => ({ default: m.ObservabilityPage })));
 const OperationsPage = lazy(() => import("./modules/operations/OperationsPage").then((m) => ({ default: m.OperationsPage })));
-const OwnerConsolePage = lazy(() => import("./modules/owner_admin/OwnerConsolePage").then((m) => ({ default: m.OwnerConsolePage })));
 const PromptStudioPage = lazy(() => import("./modules/prompts/PromptStudioPage").then((m) => ({ default: m.PromptStudioPage })));
 const KnowledgePage = lazy(() => import("./modules/rag/KnowledgePage").then((m) => ({ default: m.KnowledgePage })));
 const ReliabilityCenterPage = lazy(() => import("./modules/reliability/ReliabilityCenterPage").then((m) => ({ default: m.ReliabilityCenterPage })));
@@ -96,7 +95,6 @@ export function App() {
                 <Route path="docs-onboarding" element={<DocsOnboardingPage />} />
                 <Route path="training" element={<TrainingAcademyPage />} />
                 <Route path="support" element={<SupportPage />} />
-                <Route path="owner-console" element={<OwnerConsolePage />} />
                 <Route path="settings" element={<SettingsPage />} />
               </Route>
 

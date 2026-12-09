@@ -33,7 +33,21 @@ class Settings(BaseSettings):
     backend_host: str = "127.0.0.1"
     backend_port: int = 8000
     cors_origins: Annotated[list[str], NoDecode] = Field(
-        default_factory=lambda: ["http://localhost:5173"]
+        default_factory=lambda: [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:5174",
+            "http://127.0.0.1:5174",
+            "http://localhost:4173",
+            "http://localhost:4174",
+        ]
+    )
+    owner_console_origins: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: [
+            "http://localhost:5174",
+            "http://127.0.0.1:5174",
+            "http://localhost:4174",
+        ]
     )
 
     database_backend: Literal["sqlite_dev_fallback", "postgresql_pgvector"] = "sqlite_dev_fallback"
@@ -158,6 +172,7 @@ class Settings(BaseSettings):
 
     @field_validator(
         "cors_origins",
+        "owner_console_origins",
         "owner_emails",
         "google_oauth_allowed_redirect_uris",
         "mcp_stdio_allowed_executables",
@@ -199,6 +214,17 @@ class Settings(BaseSettings):
                     "VAULT_MASTER_KEY must be an explicit 32-byte key in staging/production."
                 )
         return self
+
+    @property
+    def all_allowed_origins(self) -> list[str]:
+        seen: set[str] = set()
+        merged: list[str] = []
+        for origin in [*self.cors_origins, *self.owner_console_origins]:
+            cleaned = origin.strip().rstrip("/")
+            if cleaned and cleaned.lower() not in seen:
+                seen.add(cleaned.lower())
+                merged.append(cleaned)
+        return merged
 
     @property
     def owner_emails_set(self) -> frozenset[str]:

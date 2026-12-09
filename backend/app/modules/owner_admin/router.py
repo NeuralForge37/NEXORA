@@ -15,6 +15,30 @@ from app.modules.owner_admin.service import OwnerAnalyticsService
 router = APIRouter(prefix="/owner", tags=["Platform Owner Admin"])
 
 
+@router.get("/session")
+async def verify_owner_session(
+    request: Request,
+    ctx: Annotated[AuthContext, Depends(require_platform_owner())],
+):
+    """Server-verified Platform Owner session endpoint (returns 403 for all non-owners)."""
+    settings = request.app.state.settings
+    return build_envelope(
+        {
+            "user_id": ctx.user_id,
+            "email": ctx.email,
+            "full_name": ctx.full_name,
+            "role": ctx.role.value,
+            "account_tier": ctx.account_tier,
+            "organization_id": ctx.organization_id,
+            "organization_name": ctx.organization_name,
+            "is_platform_owner": True,
+            "permissions": sorted(p.value for p in ctx.permissions),
+        },
+        request_id=ctx.request_id,
+        execution_mode=settings.default_execution_mode,
+    )
+
+
 @router.get("/analytics")
 async def get_owner_platform_analytics(
     request: Request,

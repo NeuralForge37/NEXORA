@@ -32,6 +32,7 @@ from httpx import ASGITransport, AsyncClient
 from app.core.database import Base, DatabaseManager
 from app.core.security import decode_access_token
 from app.main import create_app
+from app.modules.owner_admin.bootstrap import bootstrap_platform_owner
 from tests.conftest import make_test_settings
 
 
@@ -192,11 +193,21 @@ async def test_p1_backend_tr_en_localization_across_four_target_routes(tmp_path:
         async with app.state.db_manager.engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
 
-        owner = await _register_user(
-            client,
-            email="owner-i18n@nexora.test",
-            org_name="I18n Owner Org",
+        async with app.state.db_manager.session_factory() as db:
+            await bootstrap_platform_owner(
+                db,
+                settings=settings,
+                email="owner-i18n@nexora.test",
+                password="OwnerStrongPass!2026",
+                full_name="I18n Owner",
+                organization_name="I18n Owner Org",
+            )
+        owner_login = await client.post(
+            "/api/v1/auth/login",
+            json={"email": "owner-i18n@nexora.test", "password": "OwnerStrongPass!2026"},
         )
+        assert owner_login.status_code == 200, owner_login.text
+        owner = owner_login.json()["data"]
         auth_headers = {"Authorization": f"Bearer {owner['tokens']['access_token']}"}
 
         # 1) /api/v1/capabilities

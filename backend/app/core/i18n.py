@@ -57,6 +57,7 @@ _PREREQ_LABEL_TR: dict[str, str] = {
     "Active workspace created": "Aktif çalışma alanı oluşturuldu",
     "At least one company account recorded": "En az bir şirket hesabı kaydedildi",
     "At least one sales opportunity created": "En az bir satış fırsatı oluşturuldu",
+    "At least one sales opportunity tracked": "En az bir satış fırsatı izleniyor",
     "At least one operational task created": "En az bir operasyonel görev oluşturuldu",
     "Tamper-evident Audit Trail initialized": "Bozulmaya karşı korumalı Denetim İzi etkin",
     "At least one AI agent configured": "En az bir AI ajanı yapılandırıldı",
