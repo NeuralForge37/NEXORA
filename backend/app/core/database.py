@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import pathlib
 import re
 from collections.abc import AsyncIterator
@@ -170,6 +171,7 @@ class DatabaseManager:
         _ensure_sqlite_parent_dir(database_url)
         self.database_url = database_url
         self.is_sqlite = database_url.startswith("sqlite")
+        self.sqlite_write_lock = asyncio.Lock()
         engine_kwargs: dict[str, Any] = {"future": True}
         if self.is_sqlite:
             engine_kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
@@ -184,17 +186,12 @@ class DatabaseManager:
 
             @event.listens_for(self.engine.sync_engine, "connect")
             def _set_sqlite_pragmas(dbapi_connection: Any, _connection_record: Any) -> None:
-                dbapi_connection.isolation_level = None
                 cursor = dbapi_connection.cursor()
                 cursor.execute("PRAGMA foreign_keys=ON")
                 cursor.execute("PRAGMA busy_timeout=15000")
                 if ":memory:" not in database_url:
                     cursor.execute("PRAGMA journal_mode=WAL")
                 cursor.close()
-
-            @event.listens_for(self.engine.sync_engine, "begin")
-            def _sqlite_begin_immediate(conn: Any) -> None:
-                conn.exec_driver_sql("BEGIN IMMEDIATE")
 
         self.session_factory = async_sessionmaker(
             bind=self.engine,

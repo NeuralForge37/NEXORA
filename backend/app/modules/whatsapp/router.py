@@ -372,15 +372,28 @@ async def receive_meta_whatsapp_webhook(
 
     req_id = getattr(request.state, "request_id", request_id_ctx.get())
     raw_body = await request.body()
-    result = await WhatsAppService.process_inbound_webhook(
-        db,
-        account_id=account_id,
-        raw_body=raw_body,
-        signature_header=x_hub_signature_256,
-        settings=settings,
-        vault_cipher=request.app.state.vault_cipher,
-        request_id=req_id,
-    )
+    db_manager = request.app.state.db_manager
+    if db_manager.is_sqlite:
+        async with db_manager.sqlite_write_lock:
+            result = await WhatsAppService.process_inbound_webhook(
+                db,
+                account_id=account_id,
+                raw_body=raw_body,
+                signature_header=x_hub_signature_256,
+                settings=settings,
+                vault_cipher=request.app.state.vault_cipher,
+                request_id=req_id,
+            )
+    else:
+        result = await WhatsAppService.process_inbound_webhook(
+            db,
+            account_id=account_id,
+            raw_body=raw_body,
+            signature_header=x_hub_signature_256,
+            settings=settings,
+            vault_cipher=request.app.state.vault_cipher,
+            request_id=req_id,
+        )
     return build_envelope(
         result.model_dump(mode="json"),
         request_id=req_id,
