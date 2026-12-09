@@ -10,7 +10,7 @@ WORKDIR /build
 RUN pip install --no-cache-dir uv
 
 COPY backend/pyproject.toml backend/uv.lock* ./
-RUN uv sync --frozen --no-dev --extra ai || uv sync --no-dev --extra ai
+RUN uv sync --frozen --no-dev || uv sync --no-dev
 
 FROM python:3.12-slim AS runtime
 

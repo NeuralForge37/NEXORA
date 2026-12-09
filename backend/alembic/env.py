@@ -12,7 +12,11 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.core.config import get_settings
-from app.core.database import Base, _ensure_sqlite_parent_dir
+from app.core.database import (
+    Base,
+    _ensure_sqlite_parent_dir,
+    ensure_alembic_version_column_width,
+)
 from app.modules.agents import models as _agent_models  # noqa: F401
 from app.modules.approvals import models as _approval_models  # noqa: F401
 from app.modules.audit import models as _audit_models  # noqa: F401
@@ -86,6 +90,7 @@ def do_run_migrations(connection: Connection) -> None:
     )
 
     with context.begin_transaction():
+        ensure_alembic_version_column_width(connection)
         context.run_migrations()
 
 

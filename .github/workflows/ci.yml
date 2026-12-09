@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install backend dependencies
-        run: uv sync --python 3.12 --extra dev
+        run: uv sync --frozen --python 3.12 --extra dev
       - name: Ruff lint
         run: uv run ruff check app tests
       - name: Mypy type check
@@ -72,9 +72,21 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install backend dependencies
-        run: uv sync --python 3.12 --extra dev
+        run: uv sync --frozen --python 3.12 --extra dev
       - name: Run Alembic upgrade head against PostgreSQL 16
         run: uv run alembic upgrade head
+      - name: Verify Alembic current, history, and idempotent re-run on PostgreSQL 16
+        run: |
+          uv run alembic current
+          uv run alembic history
+          uv run alembic upgrade head
+      - name: Verify upgrade continuation from 0006 (VARCHAR 32) to head on PostgreSQL 16
+        run: |
+          uv run python -c "import psycopg; conn=psycopg.connect('postgresql://nexora_ci:nexora_ci_password@localhost:5432/nexora_ci', autocommit=True); conn.execute('DROP DATABASE IF EXISTS nexora_ci_legacy'); conn.execute('CREATE DATABASE nexora_ci_legacy'); conn.close()"
+          DATABASE_URL="postgresql+psycopg://nexora_ci:nexora_ci_password@localhost:5432/nexora_ci_legacy" uv run alembic upgrade 0006_stage7_communication_hub
+          uv run python -c "import psycopg; conn=psycopg.connect('postgresql://nexora_ci:nexora_ci_password@localhost:5432/nexora_ci_legacy', autocommit=True); conn.execute('ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR(32)'); conn.close()"
+          DATABASE_URL="postgresql+psycopg://nexora_ci:nexora_ci_password@localhost:5432/nexora_ci_legacy" uv run alembic upgrade head
+          DATABASE_URL="postgresql+psycopg://nexora_ci:nexora_ci_password@localhost:5432/nexora_ci_legacy" uv run alembic current
       - name: Run backend tests against PostgreSQL 16
         run: uv run pytest tests -v -k "not alembic"
 
