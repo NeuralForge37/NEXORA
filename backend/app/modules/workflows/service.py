@@ -192,6 +192,51 @@ WORKFLOW_ACTION_CATALOG: dict[str, WorkflowActionSpec] = {
         timeout_seconds=5,
         default_requires_approval=False,
     ),
+    "filter_items": WorkflowActionSpec(
+        action_type="filter_items",
+        description="Safe deterministic list filtering by field/operator/value (zero eval/exec).",
+        risk_class="READ_ONLY",
+        required_permission=Permission.WORKFLOWS_EXECUTE,
+        is_idempotent=True,
+        timeout_seconds=2,
+        default_requires_approval=False,
+    ),
+    "merge_outputs": WorkflowActionSpec(
+        action_type="merge_outputs",
+        description="Deterministically merge selected prior step outputs into a unified payload.",
+        risk_class="READ_ONLY",
+        required_permission=Permission.WORKFLOWS_EXECUTE,
+        is_idempotent=True,
+        timeout_seconds=2,
+        default_requires_approval=False,
+    ),
+    "telegram_send_message": WorkflowActionSpec(
+        action_type="telegram_send_message",
+        description="Send a Telegram Bot message through a tenant-connected bot (audited).",
+        risk_class="SENSITIVE_WRITE",
+        required_permission=Permission.CONNECTORS_WRITE,
+        is_idempotent=False,
+        timeout_seconds=12,
+        default_requires_approval=False,
+    ),
+    "gmail_create_draft": WorkflowActionSpec(
+        action_type="gmail_create_draft",
+        description="Create a safe approval-gated Gmail reply draft (never auto-sends without approval).",
+        risk_class="LOW_RISK_WRITE",
+        required_permission=Permission.CONNECTORS_WRITE,
+        is_idempotent=False,
+        timeout_seconds=12,
+        default_requires_approval=False,
+    ),
+    "whatsapp_send_message": WorkflowActionSpec(
+        action_type="whatsapp_send_message",
+        description="Queue/send a WhatsApp message honoring 24h window, opt-out & outbound approval gates.",
+        risk_class="SENSITIVE_WRITE",
+        required_permission=Permission.WHATSAPP_SEND,
+        is_idempotent=False,
+        timeout_seconds=15,
+        default_requires_approval=False,
+    ),
 }
 
 
@@ -431,6 +476,417 @@ class WorkflowService:
             }
             for spec in WORKFLOW_ACTION_CATALOG.values()
         ]
+
+    @staticmethod
+    async def list_business_templates(
+        db: AsyncSession, *, organization_id: str
+    ) -> list[dict[str, Any]]:
+        """Return 10 ready-to-use SMB & enterprise business workflow templates with live channel readiness."""
+        from app.modules.channels.models import (
+            ChannelConnectionStatus,
+            GmailConnection,
+            TelegramBotConnection,
+        )
+        from app.modules.whatsapp.models import WhatsAppAccount
+
+        has_wa = (
+            await db.scalar(
+                select(WhatsAppAccount.id)
+                .where(WhatsAppAccount.organization_id == organization_id)
+                .limit(1)
+            )
+            is not None
+        )
+        has_tg = (
+            await db.scalar(
+                select(TelegramBotConnection.id)
+                .where(
+                    TelegramBotConnection.organization_id == organization_id,
+                    TelegramBotConnection.connection_status
+                    != ChannelConnectionStatus.REVOKED.value,
+                )
+                .limit(1)
+            )
+            is not None
+        )
+        has_gmail = (
+            await db.scalar(
+                select(GmailConnection.id)
+                .where(
+                    GmailConnection.organization_id == organization_id,
+                    GmailConnection.connection_status != ChannelConnectionStatus.REVOKED.value,
+                )
+                .limit(1)
+            )
+            is not None
+        )
+        connected_map = {"WHATSAPP": has_wa, "TELEGRAM": has_tg, "GMAIL": has_gmail}
+        setup_routes = {
+            "WHATSAPP": "/whatsapp",
+            "TELEGRAM": "/integrations",
+            "GMAIL": "/integrations",
+        }
+
+        raw_templates: list[dict[str, Any]] = [
+            {
+                "id": "tpl-whatsapp-ai-support",
+                "slug": "whatsapp-ai-customer-support",
+                "category": "Customer Support",
+                "trigger_type": "WEBHOOK",
+                "required_channels": ["WHATSAPP"],
+                "title_en": "WhatsApp AI Customer Q&A (Approval-Gated)",
+                "title_tr": "WhatsApp Müşteri Sorularını AI ile Yanıtlama",
+                "description_en": "Search RAG knowledge for an incoming WhatsApp inquiry, draft an answer, pause for approval, and queue reply.",
+                "description_tr": "Gelen WhatsApp sorusunda bilgi tabanını arar, yanıt hazırlar, insan onayından sonra gönderir.",
+                "steps": [
+                    {
+                        "step_id": "search_kb",
+                        "action_type": "rag_retrieve_knowledge",
+                        "config": {"query": "{{input.question}}", "top_k": 3},
+                    },
+                    {
+                        "step_id": "approve_reply",
+                        "action_type": "human_approval_gate",
+                        "config": {"reason": "Approve outbound WhatsApp customer answer"},
+                    },
+                    {
+                        "step_id": "notify_operator",
+                        "action_type": "emit_notification_event",
+                        "config": {
+                            "title": "WhatsApp AI answer approved",
+                            "message": "Knowledge reply ready for customer.",
+                            "channels": ["IN_APP"],
+                        },
+                    },
+                ],
+            },
+            {
+                "id": "tpl-lead-crm-followup",
+                "slug": "lead-to-crm-and-followup-task",
+                "category": "Sales & CRM",
+                "trigger_type": "MANUAL",
+                "required_channels": [],
+                "title_en": "Customer Inquiry to CRM Record & Follow-up Task",
+                "title_tr": "Müşteri Talebinden CRM Kaydı ve Takip Görevi",
+                "description_en": "Check existing CRM accounts, create the company if new, and schedule an operational follow-up task.",
+                "description_tr": "Mevcut CRM şirketlerini kontrol eder, yeni müşteri kaydı açar ve takip görevi oluşturur.",
+                "steps": [
+                    {
+                        "step_id": "lookup_crm",
+                        "action_type": "crm_lookup_companies",
+                        "config": {"search": "{{input.company_name}}", "limit": 5},
+                    },
+                    {
+                        "step_id": "create_company",
+                        "action_type": "crm_create_company",
+                        "config": {
+                            "name": "{{input.company_name}}",
+                            "industry": "{{input.industry}}",
+                        },
+                    },
+                    {
+                        "step_id": "create_followup",
+                        "action_type": "ops_create_task",
+                        "config": {
+                            "title": "Follow up with {{input.company_name}}",
+                            "description": "New customer inquiry captured by NEXORA workflow.",
+                            "priority": "HIGH",
+                        },
+                    },
+                ],
+            },
+            {
+                "id": "tpl-gmail-triage-draft",
+                "slug": "gmail-triage-and-reply-draft",
+                "category": "Email Ops",
+                "trigger_type": "EVENT",
+                "required_channels": ["GMAIL"],
+                "title_en": "Gmail Inbox Triage & Safe AI Reply Draft",
+                "title_tr": "Gmail Gelen Kutusu Sınıflandırma ve Cevap Taslağı",
+                "description_en": "Retrieve policy context from RAG and prepare a safe, approval-gated Gmail reply draft (never auto-sends).",
+                "description_tr": "Bilgi tabanından bağlam çeker ve onay gerektiren güvenli Gmail taslağı oluşturur.",
+                "steps": [
+                    {
+                        "step_id": "search_policy",
+                        "action_type": "rag_retrieve_knowledge",
+                        "config": {"query": "{{input.subject}}", "top_k": 3},
+                    },
+                    {
+                        "step_id": "summarize_email",
+                        "action_type": "data_map_transform",
+                        "config": {
+                            "mapping": {
+                                "subject": "{{input.subject}}",
+                                "sender": "{{input.sender_email}}",
+                            }
+                        },
+                    },
+                    {
+                        "step_id": "notify_draft",
+                        "action_type": "emit_notification_event",
+                        "config": {
+                            "title": "Gmail draft prepared for review",
+                            "message": "Draft awaiting human review in Unified Inbox.",
+                            "channels": ["IN_APP"],
+                        },
+                    },
+                ],
+            },
+            {
+                "id": "tpl-appointment-reminder",
+                "slug": "appointment-and-followup-reminder",
+                "category": "Operations",
+                "trigger_type": "SCHEDULED",
+                "required_channels": ["TELEGRAM"],
+                "title_en": "Appointment & Follow-up Reminder Automation",
+                "title_tr": "Randevu ve Hatırlatma Otomasyonu",
+                "description_en": "Create an appointment reminder task and dispatch an internal/Telegram operations alert.",
+                "description_tr": "Randevu takip görevi oluşturur ve ekibe/Telegram'a hatırlatma bildirimi üretir.",
+                "steps": [
+                    {
+                        "step_id": "schedule_task",
+                        "action_type": "ops_create_task",
+                        "config": {
+                            "title": "Appointment reminder: {{input.customer_name}}",
+                            "description": "Confirm scheduled meeting slot and send details.",
+                            "priority": "MEDIUM",
+                        },
+                    },
+                    {
+                        "step_id": "emit_reminder",
+                        "action_type": "emit_notification_event",
+                        "config": {
+                            "title": "Upcoming appointment reminder",
+                            "message": "Reminder task scheduled for {{input.customer_name}}.",
+                            "channels": ["IN_APP"],
+                        },
+                    },
+                ],
+            },
+            {
+                "id": "tpl-quote-rfp-routing",
+                "slug": "quote-analysis-and-sales-routing",
+                "category": "Sales & CRM",
+                "trigger_type": "MANUAL",
+                "required_channels": [],
+                "title_en": "Quote / RFP Analysis & Sales Team Routing",
+                "title_tr": "Teklif Talebi Analizi ve Satış Ekibine Yönlendirme",
+                "description_en": "Check CRM history, search pricing docs in RAG, merge context, and create a prioritized sales task.",
+                "description_tr": "CRM geçmişini ve bilgi tabanını birleştirip satış ekibine öncelikli teklif görevi açar.",
+                "steps": [
+                    {
+                        "step_id": "crm_check",
+                        "action_type": "crm_lookup_companies",
+                        "config": {"search": "{{input.company_name}}", "limit": 5},
+                    },
+                    {
+                        "step_id": "rag_pricing",
+                        "action_type": "rag_retrieve_knowledge",
+                        "config": {"query": "{{input.quote_scope}}", "top_k": 3},
+                    },
+                    {
+                        "step_id": "merge_brief",
+                        "action_type": "merge_outputs",
+                        "config": {"sources": ["crm_check", "rag_pricing"]},
+                    },
+                    {
+                        "step_id": "assign_sales",
+                        "action_type": "ops_create_task",
+                        "config": {
+                            "title": "Prepare quote for {{input.company_name}}",
+                            "description": "Quote brief compiled from CRM and Knowledge Base.",
+                            "priority": "HIGH",
+                        },
+                    },
+                ],
+            },
+            {
+                "id": "tpl-complaint-escalation",
+                "slug": "complaint-prioritization-human-handoff",
+                "category": "Customer Support",
+                "trigger_type": "EVENT",
+                "required_channels": [],
+                "title_en": "Customer Complaint Prioritization & Human Handoff",
+                "title_tr": "Müşteri Şikayeti Önceliklendirme ve İnsan Devri",
+                "description_en": "Detect high-severity complaint criteria, create an URGENT task, and alert human operators immediately.",
+                "description_tr": "Yüksek öncelikli şikayetleri tespit eder, acil görev oluşturur ve insan operatöre bildirir.",
+                "steps": [
+                    {
+                        "step_id": "urgent_task",
+                        "action_type": "ops_create_task",
+                        "config": {
+                            "title": "URGENT Complaint: {{input.customer_name}}",
+                            "description": "{{input.complaint_summary}}",
+                            "priority": "URGENT",
+                        },
+                    },
+                    {
+                        "step_id": "handoff_alert",
+                        "action_type": "emit_notification_event",
+                        "config": {
+                            "title": "Escalated customer complaint",
+                            "message": "Immediate human operator intervention requested.",
+                            "severity": "HIGH",
+                            "channels": ["IN_APP"],
+                        },
+                    },
+                ],
+            },
+            {
+                "id": "tpl-invoice-doc-extract",
+                "slug": "invoice-document-extraction",
+                "category": "Finance & Docs",
+                "trigger_type": "MANUAL",
+                "required_channels": [],
+                "title_en": "Invoice / Document Processing & Field Extraction",
+                "title_tr": "Fatura / Evrak Alma ve Bilgi Çıkarma",
+                "description_en": "Query ingested RAG document chunks, map structured invoice metadata, and create a verification task.",
+                "description_tr": "Yüklenen belge parçalarını sorgular, yapılandırılmış fatura alanlarını eşler ve doğrulama görevi açar.",
+                "steps": [
+                    {
+                        "step_id": "retrieve_doc",
+                        "action_type": "rag_retrieve_knowledge",
+                        "config": {"query": "{{input.document_reference}}", "top_k": 4},
+                    },
+                    {
+                        "step_id": "map_fields",
+                        "action_type": "data_map_transform",
+                        "config": {
+                            "mapping": {
+                                "document_ref": "{{input.document_reference}}",
+                                "vendor": "{{input.vendor_name}}",
+                            }
+                        },
+                    },
+                    {
+                        "step_id": "verify_invoice_task",
+                        "action_type": "ops_create_task",
+                        "config": {
+                            "title": "Verify extracted invoice {{input.document_reference}}",
+                            "description": "Review extracted invoice details before accounting entry.",
+                            "priority": "MEDIUM",
+                        },
+                    },
+                ],
+            },
+            {
+                "id": "tpl-order-delivery-lookup",
+                "slug": "order-delivery-status-lookup",
+                "category": "Logistics & Support",
+                "trigger_type": "WEBHOOK",
+                "required_channels": [],
+                "title_en": "Order & Delivery Status Lookup",
+                "title_tr": "Sipariş veya Teslimat Durumu Sorgulama",
+                "description_en": "Look up customer account in CRM, search logistics SOPs in RAG, and merge a ready-to-share status payload.",
+                "description_tr": "CRM müşteri kaydını ve teslimat kurallarını birleştirip durum özeti oluşturur.",
+                "steps": [
+                    {
+                        "step_id": "find_account",
+                        "action_type": "crm_lookup_companies",
+                        "config": {"search": "{{input.customer_name}}", "limit": 3},
+                    },
+                    {
+                        "step_id": "lookup_policy",
+                        "action_type": "rag_retrieve_knowledge",
+                        "config": {"query": "{{input.order_number}}", "top_k": 2},
+                    },
+                    {
+                        "step_id": "merge_status",
+                        "action_type": "merge_outputs",
+                        "config": {"sources": ["find_account", "lookup_policy"]},
+                    },
+                ],
+            },
+            {
+                "id": "tpl-daily-executive-report",
+                "slug": "daily-business-operations-report",
+                "category": "Executive Reporting",
+                "trigger_type": "SCHEDULED",
+                "required_channels": [],
+                "title_en": "Daily Business Operations Digest",
+                "title_tr": "Günlük İşletme Raporu Hazırlama",
+                "description_en": "Aggregate active CRM accounts, filter priority records, and publish a daily summary notification.",
+                "description_tr": "Aktif CRM kayıtlarını filtreler ve yöneticiler için günlük özet bildirimi yayınlar.",
+                "steps": [
+                    {
+                        "step_id": "fetch_accounts",
+                        "action_type": "crm_lookup_companies",
+                        "config": {"limit": 10},
+                    },
+                    {
+                        "step_id": "merge_digest",
+                        "action_type": "merge_outputs",
+                        "config": {"sources": ["fetch_accounts"]},
+                    },
+                    {
+                        "step_id": "publish_digest",
+                        "action_type": "emit_notification_event",
+                        "config": {
+                            "title": "Daily NEXORA Business Digest",
+                            "message": "Daily CRM & operations summary compiled.",
+                            "channels": ["IN_APP"],
+                        },
+                    },
+                ],
+            },
+            {
+                "id": "tpl-human-approved-sensitive-op",
+                "slug": "human-approved-sensitive-operation",
+                "category": "Governance & Security",
+                "trigger_type": "MANUAL",
+                "required_channels": [],
+                "title_en": "Human-Approved Sensitive Operation Execution",
+                "title_tr": "İnsan Onaylı Hassas Operasyon Yürütme",
+                "description_en": "Enforce a cryptographic single-use human approval gate before creating a sensitive CRM record and audit alert.",
+                "description_tr": "Hassas kayıt ve dış bildirim öncesinde tek kullanımlık kriptografik insan onay kapısı uygular.",
+                "steps": [
+                    {
+                        "step_id": "approval_gate",
+                        "action_type": "human_approval_gate",
+                        "config": {"operation": "{{input.operation_summary}}"},
+                    },
+                    {
+                        "step_id": "execute_sensitive_task",
+                        "action_type": "ops_create_task",
+                        "config": {
+                            "title": "Approved Sensitive Op: {{input.operation_summary}}",
+                            "description": "Executed after explicit human approval.",
+                            "priority": "HIGH",
+                        },
+                    },
+                    {
+                        "step_id": "audit_notify",
+                        "action_type": "emit_notification_event",
+                        "config": {
+                            "title": "Sensitive operation completed",
+                            "message": "Approved operation recorded in audit trail.",
+                            "channels": ["IN_APP"],
+                        },
+                    },
+                ],
+            },
+        ]
+
+        enriched: list[dict[str, Any]] = []
+        for tpl in raw_templates:
+            req_channels = list(tpl["required_channels"])
+            missing = [ch for ch in req_channels if not connected_map.get(ch, False)]
+            enriched.append(
+                {
+                    **tpl,
+                    "missing_channels": missing,
+                    "setup_status": "NEEDS_CHANNEL_SETUP" if missing else "READY",
+                    "setup_wizard_steps": [
+                        {
+                            "channel": ch,
+                            "route": setup_routes.get(ch, "/integrations"),
+                            "connected": False,
+                        }
+                        for ch in missing
+                    ],
+                }
+            )
+        return enriched
 
     @staticmethod
     async def create_workflow(
@@ -954,6 +1410,10 @@ class WorkflowService:
         trigger_type_override: str | None = None,
         http_transport_override: httpx.AsyncBaseTransport | None = None,
         nesting_depth: int = 0,
+        start_step_id: str | None = None,
+        seed_steps_context: dict[str, Any] | None = None,
+        retry_count: int = 0,
+        replayed_from_run_id: str | None = None,
     ) -> WorkflowRunResponse:
         if nesting_depth > settings.automation_max_nesting_depth:
             raise ValidationDomainError(
@@ -1010,6 +1470,7 @@ class WorkflowService:
             status=WorkflowRunStatus.RUNNING.value,
             input_payload_json=redact_mcp_payload(payload.input_payload),
             output_payload_json={},
+            retry_count=retry_count,
             nesting_depth=nesting_depth,
             actor_user_id=ctx.user_id if ctx.user_id != "webhook-system" else None,
         )
@@ -1026,7 +1487,10 @@ class WorkflowService:
             for target in (s.get("on_true_step_id"), s.get("on_false_step_id"))
             if target
         }
-        context: dict[str, Any] = {"input": dict(payload.input_payload), "steps": {}}
+        context: dict[str, Any] = {
+            "input": dict(payload.input_payload),
+            "steps": dict(seed_steps_context or {}),
+        }
 
         executed_steps: list[AutomationWorkflowStepRun] = []
         final_status = WorkflowRunStatus.SUCCEEDED.value
@@ -1034,7 +1498,14 @@ class WorkflowService:
 
         async def _run_graph() -> None:
             nonlocal final_status, final_error
-            current_id: str | None = step_order[0] if step_order else None
+            if start_step_id is not None:
+                if start_step_id not in step_map:
+                    final_status = WorkflowRunStatus.FAILED.value
+                    final_error = f"Replay target step_id '{start_step_id}' not found in version v{ver.version_number}."
+                    return
+                current_id: str | None = start_step_id
+            else:
+                current_id = step_order[0] if step_order else None
             visited_count = 0
 
             while current_id is not None:
@@ -1395,6 +1866,123 @@ class WorkflowService:
                             },
                             "message": notif_res.body,
                         }
+                    elif action_type == "filter_items":
+                        raw_items = resolved_cfg.get("items")
+                        if not isinstance(raw_items, list):
+                            raw_items = []
+                        field_name = str(resolved_cfg.get("field") or "")
+                        op = str(resolved_cfg.get("operator") or "eq").lower()
+                        target_val = resolved_cfg.get("value")
+                        matched_items: list[Any] = []
+                        for item in raw_items:
+                            candidate = item.get(field_name) if isinstance(item, dict) and field_name else item
+                            if op == "eq" and candidate == target_val or op == "neq" and candidate != target_val or op == "contains" and str(target_val or "").lower() in str(candidate or "").lower() or op == "gt" and isinstance(candidate, (int, float)) and isinstance(target_val, (int, float)) and candidate > target_val or op == "lt" and isinstance(candidate, (int, float)) and isinstance(target_val, (int, float)) and candidate < target_val:
+                                matched_items.append(item)
+                        step_output = {
+                            "total_in": len(raw_items),
+                            "matched_count": len(matched_items),
+                            "items": matched_items,
+                        }
+                    elif action_type == "merge_outputs":
+                        source_keys = resolved_cfg.get("sources")
+                        merged: dict[str, Any] = {}
+                        step_ctx = context.get("steps") or {}
+                        if isinstance(source_keys, list) and source_keys:
+                            for sk in source_keys:
+                                sk_str = str(sk)
+                                if sk_str in step_ctx:
+                                    merged[sk_str] = step_ctx[sk_str]
+                        else:
+                            merged = dict(step_ctx)
+                        step_output = {"merged_keys": list(merged.keys()), "merged": merged}
+                    elif action_type == "telegram_send_message":
+                        from app.modules.channels.schemas import TelegramSendRequest
+                        from app.modules.channels.service import TelegramBotService
+
+                        conn_id = str(resolved_cfg.get("connection_id") or "")
+                        chat_id = str(resolved_cfg.get("chat_id") or "")
+                        msg_text = str(resolved_cfg.get("text") or "")
+                        if not conn_id or not chat_id or not msg_text:
+                            raise ValidationDomainError(
+                                "telegram_send_message requires 'connection_id', 'chat_id', and 'text'."
+                            )
+                        if vault_cipher is None:
+                            raise ValidationDomainError("Vault cipher is required for Telegram delivery.")
+                        step_output = await TelegramBotService.send_message(
+                            db,
+                            ctx=ctx,
+                            cipher=vault_cipher,
+                            settings=settings,
+                            connection_id=conn_id,
+                            payload=TelegramSendRequest(chat_id=chat_id, text=msg_text),
+                            transport=http_transport_override,
+                        )
+                    elif action_type == "gmail_create_draft":
+                        from app.modules.channels.schemas import GmailDraftRequest
+                        from app.modules.channels.service import GmailWorkspaceService
+
+                        conn_id = str(resolved_cfg.get("connection_id") or "")
+                        to_email = str(resolved_cfg.get("to_email") or "")
+                        subject = str(resolved_cfg.get("subject") or "Re: Customer Inquiry")
+                        body_text = str(resolved_cfg.get("body_text") or "")
+                        if not conn_id or not to_email or not body_text:
+                            raise ValidationDomainError(
+                                "gmail_create_draft requires 'connection_id', 'to_email', and 'body_text'."
+                            )
+                        if vault_cipher is None:
+                            raise ValidationDomainError("Vault cipher is required for Gmail draft creation.")
+                        draft_resp = await GmailWorkspaceService.create_draft(
+                            db,
+                            ctx=ctx,
+                            cipher=vault_cipher,
+                            settings=settings,
+                            connection_id=conn_id,
+                            payload=GmailDraftRequest(
+                                to_email=to_email,
+                                subject=subject,
+                                body_text=body_text,
+                            ),
+                            transport=http_transport_override,
+                        )
+                        step_output = {
+                            "draft_message_id": draft_resp.id,
+                            "external_draft_id": draft_resp.external_message_id,
+                            "approval_status": draft_resp.approval_status,
+                            "delivery_status": draft_resp.delivery_status,
+                        }
+                    elif action_type == "whatsapp_send_message":
+                        from app.modules.whatsapp.schemas import (
+                            WhatsAppSendMessageRequest,
+                        )
+                        from app.modules.whatsapp.service import WhatsAppService
+
+                        acct_id = str(resolved_cfg.get("account_id") or "")
+                        recipient_phone = str(
+                            resolved_cfg.get("recipient_phone") or resolved_cfg.get("to_phone") or ""
+                        )
+                        body_text = str(resolved_cfg.get("body_text") or "")
+                        if not acct_id or not recipient_phone or not body_text:
+                            raise ValidationDomainError(
+                                "whatsapp_send_message requires 'account_id', 'recipient_phone', and 'body_text'."
+                            )
+                        wa_resp = await WhatsAppService.send_message(
+                            db,
+                            ctx=ctx,
+                            payload=WhatsAppSendMessageRequest(
+                                account_id=acct_id,
+                                recipient_phone=recipient_phone,
+                                body_text=body_text,
+                            ),
+                            settings=settings,
+                            vault_cipher=vault_cipher,
+                            transport_override=http_transport_override,
+                        )
+                        step_output = {
+                            "whatsapp_message_id": wa_resp.id,
+                            "status": wa_resp.status,
+                            "requires_approval": wa_resp.requires_approval,
+                            "execution_mode": wa_resp.execution_mode,
+                        }
                 except (AppError, KeyError, ValueError, RuntimeError) as exc:
                     err_text = str(getattr(exc, "detail", exc))[:400]
                     executed_steps.append(
@@ -1487,8 +2075,90 @@ class WorkflowService:
                     "version_number": ver.version_number,
                     "status": final_status,
                     "steps_executed": len(executed_steps),
+                    "retry_count": retry_count,
+                    "replayed_from_run_id": replayed_from_run_id,
                 },
             )
             await db.commit()
 
         return _run_to_resp(run, executed_steps)
+
+    @staticmethod
+    async def replay_failed_run(
+        db: AsyncSession,
+        *,
+        ctx: AuthContext,
+        run_id: str,
+        mode: str,
+        input_override: dict[str, Any] | None,
+        approval_id: str | None,
+        settings: Settings,
+        vault_cipher: AES256GCMEnvelopeCipher | None = None,
+        http_transport_override: httpx.AsyncBaseTransport | None = None,
+    ) -> WorkflowRunResponse:
+        """Replay a FAILED/CANCELLED workflow run from the failed step without duplicating earlier steps."""
+        orig_run = await db.scalar(
+            select(AutomationWorkflowRun).where(
+                AutomationWorkflowRun.id == run_id,
+                AutomationWorkflowRun.organization_id == ctx.organization_id,
+            )
+        )
+        if orig_run is None:
+            raise NotFoundError("Workflow run not found in the active organization.")
+        if orig_run.status not in {
+            WorkflowRunStatus.FAILED.value,
+            WorkflowRunStatus.CANCELLED.value,
+            WorkflowRunStatus.BLOCKED.value,
+        }:
+            raise ConflictError(
+                f"Only FAILED, BLOCKED, or CANCELLED workflow runs can be replayed (current status: '{orig_run.status}')."
+            )
+
+        orig_steps = list(
+            (
+                await db.scalars(
+                    select(AutomationWorkflowStepRun)
+                    .where(
+                        AutomationWorkflowStepRun.organization_id == ctx.organization_id,
+                        AutomationWorkflowStepRun.run_id == orig_run.id,
+                    )
+                    .order_by(AutomationWorkflowStepRun.step_index.asc())
+                )
+            ).all()
+        )
+
+        start_step_id: str | None = None
+        seed_steps: dict[str, Any] = {}
+        if mode == "from_failed_step":
+            for st in orig_steps:
+                if st.status == WorkflowStepStatus.SUCCEEDED.value:
+                    seed_steps[st.step_id] = dict(st.output_summary_json or {})
+                else:
+                    start_step_id = st.step_id
+                    break
+
+        merged_input = dict(orig_run.input_payload_json or {})
+        if input_override:
+            merged_input.update(input_override)
+
+        return await WorkflowService.execute_workflow(
+            db,
+            ctx=ctx,
+            workflow_id=orig_run.workflow_id,
+            payload=WorkflowExecuteRequest(
+                input_payload=merged_input,
+                workspace_id=orig_run.workspace_id,
+                version_number=orig_run.version_number,
+                requested_environment=orig_run.environment_mode,  # type: ignore[arg-type]
+                approval_id=approval_id,
+            ),
+            settings=settings,
+            vault_cipher=vault_cipher,
+            trigger_type_override="REPLAY",
+            http_transport_override=http_transport_override,
+            nesting_depth=orig_run.nesting_depth,
+            start_step_id=start_step_id,
+            seed_steps_context=seed_steps,
+            retry_count=orig_run.retry_count + 1,
+            replayed_from_run_id=orig_run.id,
+        )

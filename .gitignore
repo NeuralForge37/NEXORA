@@ -53,3 +53,7 @@ Thumbs.db
 desktop.ini
 .vscode/*.log
 .idea/
+
+# Local Backup Files (preserved locally, excluded from Git)
+*.bak
+*.orig

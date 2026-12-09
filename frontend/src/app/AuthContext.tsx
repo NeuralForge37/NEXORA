@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest, configureApiTokenStore } from "../shared/api/client";
 import type { AuthMe, AuthSession, ExecutionMode, TokenPair, Workspace } from "../shared/types/api";
 
@@ -11,10 +11,13 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   hasPermission: (permission: string) => boolean;
   login: (email: string, password: string) => Promise<void>;
+  establishSession: (session: AuthSession, mode?: ExecutionMode) => Promise<void>;
   register: (payload: {
     email: string;
     password: string;
-    full_name: string;
+    full_name?: string;
+    first_name?: string;
+    last_name?: string;
     organization_name: string;
   }) => Promise<void>;
   logout: () => Promise<void>;
@@ -25,30 +28,60 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-const STORAGE_KEY = "nexora_stage2_session";
+// Non-secret UI scope metadata ONLY. Refresh tokens live strictly in HttpOnly cookies;
+// access tokens live strictly in memory (never written to sessionStorage or localStorage).
+const SESSION_META_KEY = "nexora_session_meta";
+const LEGACY_STORAGE_KEY = "nexora_stage2_session";
 
-interface StoredTokens {
-  access_token: string;
-  refresh_token: string;
+interface SessionScopeMeta {
+  has_session: boolean;
   organization_id: string | null;
   workspace_id: string | null;
 }
 
-function loadStored(): StoredTokens | null {
+function loadSessionMeta(): SessionScopeMeta | null {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as StoredTokens) : null;
+    // Safe one-way migration: purge any legacy JS-stored tokens immediately
+    const legacyRaw = sessionStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacyRaw) {
+      sessionStorage.removeItem(LEGACY_STORAGE_KEY);
+      try {
+        const legacy = JSON.parse(legacyRaw) as {
+          organization_id?: string | null;
+          workspace_id?: string | null;
+        };
+        const migrated: SessionScopeMeta = {
+          has_session: true,
+          organization_id: legacy.organization_id ?? null,
+          workspace_id: legacy.workspace_id ?? null,
+        };
+        sessionStorage.setItem(SESSION_META_KEY, JSON.stringify(migrated));
+        return migrated;
+      } catch {
+        // Ignore malformed legacy entry
+      }
+    }
+    const raw = sessionStorage.getItem(SESSION_META_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SessionScopeMeta>;
+    if (!parsed.has_session) return null;
+    return {
+      has_session: true,
+      organization_id: parsed.organization_id ?? null,
+      workspace_id: parsed.workspace_id ?? null,
+    };
   } catch {
     return null;
   }
 }
 
-function saveStored(data: StoredTokens | null): void {
+function saveSessionMeta(meta: SessionScopeMeta | null): void {
   try {
-    if (!data) {
-      sessionStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(LEGACY_STORAGE_KEY);
+    if (!meta) {
+      sessionStorage.removeItem(SESSION_META_KEY);
     } else {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      sessionStorage.setItem(SESSION_META_KEY, JSON.stringify(meta));
     }
   } catch {
     // Ignore storage unavailability
@@ -56,48 +89,41 @@ function saveStored(data: StoredTokens | null): void {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [stored, setStored] = useState<StoredTokens | null>(() => loadStored());
+  const initialMeta = useMemo(() => loadSessionMeta(), []);
+  const accessTokenRef = useRef<string | null>(null);
+  const orgIdRef = useRef<string | null>(initialMeta?.organization_id ?? null);
+
+  const [sessionMeta, setSessionMeta] = useState<SessionScopeMeta | null>(initialMeta);
   const [user, setUser] = useState<AuthMe | null>(null);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(
-    () => loadStored()?.workspace_id ?? null
+    initialMeta?.workspace_id ?? null
   );
   const [executionMode, setExecutionMode] = useState<ExecutionMode>("SIMULATION");
-  const [isLoading, setIsLoading] = useState<boolean>(Boolean(loadStored()?.access_token));
+  const [isLoading, setIsLoading] = useState<boolean>(Boolean(initialMeta?.has_session));
 
   const clearSession = useCallback(() => {
-    setStored(null);
+    accessTokenRef.current = null;
+    orgIdRef.current = null;
+    setSessionMeta(null);
     setUser(null);
     setWorkspaces([]);
     setActiveWorkspaceId(null);
-    saveStored(null);
+    saveSessionMeta(null);
   }, []);
 
-  const updateTokens = useCallback(
-    (tokens: TokenPair, orgIdOverride?: string | null) => {
-      setStored((prev) => {
-        const next: StoredTokens = {
-          access_token: tokens.access_token,
-          refresh_token: tokens.refresh_token,
-          organization_id: orgIdOverride ?? prev?.organization_id ?? null,
-          workspace_id: prev?.workspace_id ?? null,
-        };
-        saveStored(next);
-        return next;
-      });
-    },
-    []
-  );
+  const setAccessTokenInMemory = useCallback((tokens: TokenPair) => {
+    accessTokenRef.current = tokens.access_token;
+  }, []);
 
   useEffect(() => {
     configureApiTokenStore({
-      getAccessToken: () => stored?.access_token ?? null,
-      getRefreshToken: () => stored?.refresh_token ?? null,
-      getOrganizationId: () => stored?.organization_id ?? null,
-      setTokens: (tokens) => updateTokens(tokens),
+      getAccessToken: () => accessTokenRef.current,
+      getOrganizationId: () => orgIdRef.current,
+      setAccessToken: setAccessTokenInMemory,
       clearSession,
     });
-  }, [stored, updateTokens, clearSession]);
+  }, [setAccessTokenInMemory, clearSession]);
 
   const refreshWorkspaces = useCallback(async () => {
     const wsRes = await apiRequest<Workspace[]>("/workspaces");
@@ -111,9 +137,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const hydrateProfile = useCallback(async () => {
     try {
+      // On cold reload, obtain a fresh in-memory access token via the HttpOnly refresh cookie
+      if (!accessTokenRef.current) {
+        const refRes = await apiRequest<TokenPair>("/auth/refresh", {
+          method: "POST",
+          skipAuth: true,
+          retryOn401: false,
+          body: JSON.stringify({}),
+        });
+        accessTokenRef.current = refRes.data.access_token;
+      }
       const meRes = await apiRequest<AuthMe>("/auth/me");
       setUser(meRes.data);
       setExecutionMode(meRes.meta.execution_mode);
+      orgIdRef.current = meRes.data.active_organization.id;
       await refreshWorkspaces();
     } catch {
       clearSession();
@@ -123,12 +160,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [clearSession, refreshWorkspaces]);
 
   useEffect(() => {
-    if (stored?.access_token && !user) {
+    if (sessionMeta?.has_session && !user) {
       void hydrateProfile();
     } else {
       setIsLoading(false);
     }
-  }, [stored?.access_token, user, hydrateProfile]);
+  }, [sessionMeta?.has_session, user, hydrateProfile]);
+
+  const establishSession = useCallback(
+    async (session: AuthSession, mode?: ExecutionMode) => {
+      const orgId = session.user.active_organization.id;
+      accessTokenRef.current = session.tokens.access_token;
+      orgIdRef.current = orgId;
+      const nextMeta: SessionScopeMeta = {
+        has_session: true,
+        organization_id: orgId,
+        workspace_id: null,
+      };
+      saveSessionMeta(nextMeta);
+      setSessionMeta(nextMeta);
+      setUser(session.user);
+      if (mode) {
+        setExecutionMode(mode);
+      }
+      configureApiTokenStore({
+        getAccessToken: () => accessTokenRef.current,
+        getOrganizationId: () => orgIdRef.current,
+        setAccessToken: setAccessTokenInMemory,
+        clearSession,
+      });
+      await refreshWorkspaces();
+    },
+    [clearSession, refreshWorkspaces, setAccessTokenInMemory]
+  );
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -137,34 +201,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         skipAuth: true,
         body: JSON.stringify({ email, password }),
       });
-      const orgId = res.data.user.active_organization.id;
-      const next: StoredTokens = {
-        access_token: res.data.tokens.access_token,
-        refresh_token: res.data.tokens.refresh_token,
-        organization_id: orgId,
-        workspace_id: null,
-      };
-      saveStored(next);
-      setStored(next);
-      setUser(res.data.user);
-      setExecutionMode(res.meta.execution_mode);
-      configureApiTokenStore({
-        getAccessToken: () => next.access_token,
-        getRefreshToken: () => next.refresh_token,
-        getOrganizationId: () => next.organization_id,
-        setTokens: (tokens) => updateTokens(tokens),
-        clearSession,
-      });
-      await refreshWorkspaces();
+      await establishSession(res.data, res.meta.execution_mode);
     },
-    [clearSession, refreshWorkspaces, updateTokens]
+    [establishSession]
   );
 
   const register = useCallback(
     async (payload: {
       email: string;
       password: string;
-      full_name: string;
+      full_name?: string;
+      first_name?: string;
+      last_name?: string;
       organization_name: string;
     }) => {
       const res = await apiRequest<AuthSession>("/auth/register", {
@@ -172,59 +220,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         skipAuth: true,
         body: JSON.stringify(payload),
       });
-      const orgId = res.data.user.active_organization.id;
-      const next: StoredTokens = {
-        access_token: res.data.tokens.access_token,
-        refresh_token: res.data.tokens.refresh_token,
-        organization_id: orgId,
-        workspace_id: null,
-      };
-      saveStored(next);
-      setStored(next);
-      setUser(res.data.user);
-      setExecutionMode(res.meta.execution_mode);
-      configureApiTokenStore({
-        getAccessToken: () => next.access_token,
-        getRefreshToken: () => next.refresh_token,
-        getOrganizationId: () => next.organization_id,
-        setTokens: (tokens) => updateTokens(tokens),
-        clearSession,
-      });
-      await refreshWorkspaces();
+      await establishSession(res.data, res.meta.execution_mode);
     },
-    [clearSession, refreshWorkspaces, updateTokens]
+    [establishSession]
   );
 
   const logout = useCallback(async () => {
     try {
+      // Server revokes the HttpOnly refresh cookie directly; no refresh token sent from JS.
       await apiRequest("/auth/logout", {
         method: "POST",
-        body: JSON.stringify({ refresh_token: stored?.refresh_token ?? null }),
+        body: JSON.stringify({}),
       });
     } catch {
-      // Clear local session regardless
+      // Clear local in-memory session regardless
     } finally {
       clearSession();
     }
-  }, [clearSession, stored?.refresh_token]);
+  }, [clearSession]);
 
   const switchOrganization = useCallback(
     async (orgId: string) => {
-      if (!stored) return;
-      const next: StoredTokens = { ...stored, organization_id: orgId, workspace_id: null };
-      saveStored(next);
-      setStored(next);
+      if (!sessionMeta) return;
+      orgIdRef.current = orgId;
+      const nextMeta: SessionScopeMeta = {
+        has_session: true,
+        organization_id: orgId,
+        workspace_id: null,
+      };
+      saveSessionMeta(nextMeta);
+      setSessionMeta(nextMeta);
       await hydrateProfile();
     },
-    [hydrateProfile, stored]
+    [hydrateProfile, sessionMeta]
   );
 
   const selectWorkspace = useCallback((workspaceId: string) => {
     setActiveWorkspaceId(workspaceId);
-    setStored((prev) => {
+    setSessionMeta((prev) => {
       if (!prev) return prev;
       const next = { ...prev, workspace_id: workspaceId };
-      saveStored(next);
+      saveSessionMeta(next);
       return next;
     });
   }, []);
@@ -241,21 +277,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [workspaces, activeWorkspaceId]
   );
 
-  const value: AuthContextValue = {
-    user,
-    workspaces,
-    activeWorkspace,
-    executionMode,
-    isLoading,
-    isAuthenticated: Boolean(user),
-    hasPermission,
-    login,
-    register,
-    logout,
-    switchOrganization,
-    selectWorkspace,
-    refreshWorkspaces,
-  };
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      workspaces,
+      activeWorkspace,
+      executionMode,
+      isLoading,
+      isAuthenticated: Boolean(user && accessTokenRef.current),
+      hasPermission,
+      login,
+      establishSession,
+      register,
+      logout,
+      switchOrganization,
+      selectWorkspace,
+      refreshWorkspaces,
+    }),
+    [
+      user,
+      workspaces,
+      activeWorkspace,
+      executionMode,
+      isLoading,
+      hasPermission,
+      login,
+      establishSession,
+      register,
+      logout,
+      switchOrganization,
+      selectWorkspace,
+      refreshWorkspaces,
+    ]
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -263,7 +317,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) {
-    throw new Error("useAuth must be used inside AuthProvider");
+    throw new Error("useAuth must be used within AuthProvider");
   }
   return ctx;
 }

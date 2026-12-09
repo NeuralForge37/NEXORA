@@ -7,6 +7,7 @@ import json
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -23,8 +24,12 @@ from app.modules.audit.service import AuditService
 from app.modules.observability.pricing import ModelPricingConfig
 from app.modules.reliability_lab.evaluators import ReliabilityRunner
 from app.modules.reliability_lab.fixtures import (
+    ALL_BUILTIN_RELIABILITY_SUITES,
+    BUILTIN_LIVE_RELIABILITY_SUITES,
     BUILTIN_RELIABILITY_SUITES,
+    LIVE_GEMINI_SUITE_SLUG,
     RL1_SIMULATION_DISCLAIMER,
+    RL_LIVE_GEMINI_DISCLAIMER,
 )
 from app.modules.reliability_lab.models import (
     ReliabilityCaseResult,
@@ -46,7 +51,10 @@ from app.modules.reliability_lab.schemas import (
     ReliabilitySuiteCreateRequest,
     ReliabilitySuiteResponse,
 )
-from app.modules.reliability_lab.targets import NexoraSimulationTargetBundle
+from app.modules.reliability_lab.targets import (
+    NexoraLiveGeminiTargetBundle,
+    NexoraSimulationTargetBundle,
+)
 
 
 def _suite_to_resp(row: ReliabilitySuite) -> ReliabilitySuiteResponse:
@@ -146,7 +154,7 @@ class ReliabilityLabService:
         )
         existing_slugs = {s.slug for s in existing}
         added = False
-        for spec in BUILTIN_RELIABILITY_SUITES:
+        for spec in ALL_BUILTIN_RELIABILITY_SUITES:
             if spec["slug"] in existing_slugs:
                 continue
             row = ReliabilitySuite(
@@ -164,7 +172,20 @@ class ReliabilityLabService:
             existing.append(row)
             added = True
         if added:
-            await db.flush()
+            try:
+                await db.flush()
+            except IntegrityError:
+                await db.rollback()
+                existing = list(
+                    (
+                        await db.scalars(
+                            select(ReliabilitySuite).where(
+                                ReliabilitySuite.organization_id == organization_id,
+                                ReliabilitySuite.is_builtin.is_(True),
+                            )
+                        )
+                    ).all()
+                )
         return existing
 
     @classmethod
@@ -251,12 +272,6 @@ class ReliabilityLabService:
         settings: Settings,
         target_override: ReliabilityTargetBundle | None = None,
     ) -> ReliabilityRunResponse:
-        if payload.execution_mode != "SIMULATION":
-            raise ForbiddenError(
-                "RL-1 executes in offline SIMULATION mode only. Real provider SANDBOX/LIVE runs "
-                "require explicit external provider configuration and owner approval."
-            )
-
         await cls.ensure_builtin_suites(db, organization_id=ctx.organization_id)
 
         suite: ReliabilitySuite | None = None
@@ -288,6 +303,27 @@ class ReliabilityLabService:
         if not cases_def:
             raise ValidationDomainError("Selected reliability suite contains no cases.")
 
+        has_live_gemini_cases = suite.slug == LIVE_GEMINI_SUITE_SLUG or any(
+            str(c.get("category", "")).upper() == "LIVE_GEMINI_ACCEPTANCE" for c in cases_def
+        )
+        gemini_configured = bool(
+            settings.gemini_api_key.strip()
+            and not settings.gemini_api_key.strip().startswith("CHANGE_ME")
+        )
+
+        if payload.execution_mode != "SIMULATION":
+            if (
+                payload.execution_mode == "LIVE"
+                and has_live_gemini_cases
+                and (gemini_configured or target_override is not None)
+            ):
+                pass
+            else:
+                raise ForbiddenError(
+                    "Offline RL-1/RL-2/RL-3 suites execute in SIMULATION mode only. LIVE runs "
+                    "are restricted to the Live Gemini Acceptance suite with explicit GEMINI_API_KEY configuration."
+                )
+
         dataset_sha = hashlib.sha256(
             json.dumps(cases_def, sort_keys=True, separators=(",", ":")).encode("utf-8")
         ).hexdigest()
@@ -303,17 +339,27 @@ class ReliabilityLabService:
             ).all()
         )
         pricing_map = {(p.provider_key.lower(), p.model_name): p for p in pricing_rows}
-        target: ReliabilityTargetBundle = target_override or NexoraSimulationTargetBundle(
-            organization_id=ctx.organization_id,
-            request_id=ctx.request_id,
-            pricing_map=pricing_map,
-        )
+        if target_override is not None:
+            target: ReliabilityTargetBundle = target_override
+        elif payload.execution_mode == "LIVE":
+            target = NexoraLiveGeminiTargetBundle(
+                organization_id=ctx.organization_id,
+                request_id=ctx.request_id,
+                settings=settings,
+                pricing_map=pricing_map,
+            )
+        else:
+            target = NexoraSimulationTargetBundle(
+                organization_id=ctx.organization_id,
+                request_id=ctx.request_id,
+                pricing_map=pricing_map,
+            )
 
         started_at = utcnow()
         evaluated = await ReliabilityRunner.run_cases(target=target, cases=cases_def)
         completed_at = utcnow()
 
-        # Aggregate RL-2 performance, token/cost, and chaos summary metrics honestly
+        # Aggregate RL-2 performance, token/cost, live Gemini, and chaos summary metrics honestly
         p95_vals = [
             float(e.evidence["p95_ms"])
             for e in evaluated
@@ -329,12 +375,29 @@ class ReliabilityLabService:
             for e in evaluated
             if e.category == "TOKEN_AND_COST" and e.evidence.get("total_tokens") is not None
         ]
+        live_tokens = [
+            int(e.evidence.get("input_tokens") or 0) + int(e.evidence.get("output_tokens") or 0)
+            for e in evaluated
+            if e.category == "LIVE_GEMINI_ACCEPTANCE"
+            and (e.evidence.get("input_tokens") is not None or e.evidence.get("output_tokens") is not None)
+        ]
+        all_tok_vals = [*tok_vals, *live_tokens]
         cost_vals = [
             float(e.evidence["estimated_cost_usd"])
             for e in evaluated
             if e.category == "TOKEN_AND_COST" and e.evidence.get("estimated_cost_usd") is not None
         ]
         chaos_cases = [e for e in evaluated if e.category == "CHAOS_PROBE"]
+        live_cases_executed = sum(
+            1
+            for e in evaluated
+            if e.category == "LIVE_GEMINI_ACCEPTANCE" and e.status != "NOT_TESTED"
+        )
+        quota_blocked_cases = sum(
+            1
+            for e in evaluated
+            if e.category == "LIVE_GEMINI_ACCEPTANCE" and bool(e.evidence.get("quota_blocked"))
+        )
         has_warnings = any(e.status == "WARNING" for e in evaluated)
 
         total = len(evaluated)
@@ -363,23 +426,34 @@ class ReliabilityLabService:
             and (pass_rate >= min_pass_rate)
             and (critical_count <= max_critical)
         )
-        recommendation = (
-            "BLOCK_RELEASE"
-            if not gate_passed
-            else ("HOLD_REVIEW" if (has_warnings or not_tested > 0) else "PROMOTE")
-        )
+        if executed_count == 0 and not_tested > 0:
+            recommendation = "NOT_TESTED"
+        elif not gate_passed:
+            recommendation = "BLOCK_RELEASE"
+        elif has_warnings or not_tested > 0:
+            recommendation = "HOLD_REVIEW"
+        else:
+            recommendation = "PROMOTE"
         metrics_summary: dict[str, Any] = {
+            "app_version": settings.app_version,
             "avg_latency_ms": round(sum(avg_vals) / len(avg_vals), 3) if avg_vals else None,
             "p95_latency_ms": round(max(p95_vals), 3) if p95_vals else None,
-            "total_tokens": sum(tok_vals) if tok_vals else None,
+            "total_tokens": sum(all_tok_vals) if all_tok_vals else None,
             "estimated_cost_usd": round(sum(cost_vals), 6) if cost_vals else None,
             "cost_status": "ESTIMATED" if cost_vals else "UNKNOWN",
             "chaos_probes_executed": len(chaos_cases),
             "chaos_probes_passed": sum(1 for c in chaos_cases if c.status == "PASS"),
+            "live_cases_executed": live_cases_executed,
+            "quota_blocked_cases": quota_blocked_cases,
             "not_tested_cases": not_tested,
             "release_recommendation": recommendation,
         }
 
+        disclaimer_text = (
+            RL_LIVE_GEMINI_DISCLAIMER
+            if target.execution_mode == "LIVE"
+            else RL1_SIMULATION_DISCLAIMER
+        )
         run_id = new_uuid()
         run_row = ReliabilityRun(
             id=run_id,
@@ -391,7 +465,7 @@ class ReliabilityLabService:
             target_ref=payload.target_ref.strip(),
             execution_mode=target.execution_mode,
             provider_label=target.provider_label,
-            disclaimer=RL1_SIMULATION_DISCLAIMER,
+            disclaimer=disclaimer_text,
             dataset_sha256=dataset_sha,
             status="COMPLETED",
             total_cases=total,
@@ -636,8 +710,9 @@ class ReliabilityLabService:
         db: AsyncSession,
         *,
         ctx: AuthContext,
+        settings: Settings | None = None,
     ) -> dict[str, Any]:
-        """Aggregate latest RL-1/RL-2/RL-3 evidence across all built-in suites honestly."""
+        """Aggregate latest RL-1/RL-2/RL-3 SIMULATION evidence separately from LIVE Gemini runs."""
         await cls.ensure_builtin_suites(db, organization_id=ctx.organization_id)
         required_slugs = [str(spec["slug"]) for spec in BUILTIN_RELIABILITY_SUITES]
 
@@ -652,6 +727,7 @@ class ReliabilityLabService:
                 .where(
                     ReliabilityRun.organization_id == ctx.organization_id,
                     ReliabilityRun.suite_slug == slug,
+                    ReliabilityRun.execution_mode == "SIMULATION",
                 )
                 .order_by(ReliabilityRun.started_at.desc())
                 .limit(1)
@@ -698,6 +774,7 @@ class ReliabilityLabService:
             suite_statuses.append(
                 {
                     "suite_slug": slug,
+                    "suite_name": latest_run.suite_name,
                     "status": st,
                     "executed": True,
                     "run_id": latest_run.id,
@@ -707,6 +784,8 @@ class ReliabilityLabService:
                     "not_tested_cases": not_tested_cases,
                     "release_recommendation": rec,
                     "execution_mode": latest_run.execution_mode,
+                    "provider_label": latest_run.provider_label,
+                    "app_version": m_json.get("app_version"),
                     "completed_at": latest_run.completed_at.isoformat(),
                 }
             )
@@ -720,12 +799,114 @@ class ReliabilityLabService:
         else:
             decision = "PROMOTE"
 
+        # Strictly separated LIVE provider gate (never mixes SIMULATION runs)
+        live_suites: list[dict[str, Any]] = []
+        live_any_failed = False
+        live_any_not_tested = False
+        live_any_warning = False
+
+        for spec in BUILTIN_LIVE_RELIABILITY_SUITES:
+            l_slug = str(spec["slug"])
+            latest_live = await db.scalar(
+                select(ReliabilityRun)
+                .where(
+                    ReliabilityRun.organization_id == ctx.organization_id,
+                    ReliabilityRun.suite_slug == l_slug,
+                    ReliabilityRun.execution_mode == "LIVE",
+                )
+                .order_by(ReliabilityRun.started_at.desc())
+                .limit(1)
+            )
+            if latest_live is None:
+                live_any_not_tested = True
+                live_suites.append(
+                    {
+                        "suite_slug": l_slug,
+                        "suite_name": str(spec["name"]),
+                        "status": "NOT_TESTED",
+                        "executed": False,
+                        "run_id": None,
+                        "report_sha256": None,
+                        "overall_score": None,
+                        "pass_rate": None,  # nosec B105
+                        "release_recommendation": "NOT_TESTED",
+                        "execution_mode": "LIVE",
+                    }
+                )
+                continue
+
+            l_rep = await db.scalar(
+                select(ReliabilityReport).where(
+                    ReliabilityReport.organization_id == ctx.organization_id,
+                    ReliabilityReport.run_id == latest_live.id,
+                )
+            )
+            l_meta = dict(latest_live.metrics_json or {})
+            l_not_tested = int(l_meta.get("not_tested_cases", 0))
+            l_rec = str(
+                l_meta.get(
+                    "release_recommendation",
+                    "PROMOTE" if latest_live.release_gate_passed else "BLOCK_RELEASE",
+                )
+            )
+            if not latest_live.release_gate_passed or latest_live.failed_cases > 0:
+                live_any_failed = True
+                l_st = "FAIL"
+            elif latest_live.warning_cases > 0 or l_not_tested > 0:
+                live_any_warning = True
+                l_st = "WARNING"
+            else:
+                l_st = "PASS"
+
+            live_suites.append(
+                {
+                    "suite_slug": l_slug,
+                    "suite_name": latest_live.suite_name,
+                    "status": l_st,
+                    "executed": True,
+                    "run_id": latest_live.id,
+                    "report_sha256": l_rep.report_sha256 if l_rep else None,
+                    "overall_score": latest_live.overall_score,
+                    "pass_rate": latest_live.pass_rate,
+                    "not_tested_cases": l_not_tested,
+                    "release_recommendation": l_rec,
+                    "execution_mode": latest_live.execution_mode,
+                    "provider_label": latest_live.provider_label,
+                    "app_version": l_meta.get("app_version"),
+                    "completed_at": latest_live.completed_at.isoformat(),
+                }
+            )
+
+        if live_any_failed:
+            live_decision = "BLOCK_RELEASE"
+        elif live_any_not_tested:
+            live_decision = "NOT_TESTED"
+        elif live_any_warning:
+            live_decision = "HOLD_REVIEW"
+        else:
+            live_decision = "PROMOTE"
+
+        gemini_configured = bool(
+            settings is not None
+            and settings.gemini_api_key.strip()
+            and not settings.gemini_api_key.strip().startswith("CHANGE_ME")
+        )
+        configured_model = settings.gemini_model if settings is not None else None
+
         return {
             "organization_id": ctx.organization_id,
+            "app_version": settings.app_version if settings is not None else None,
             "execution_mode": "SIMULATION",
             "decision": decision,
             "total_required_suites": len(required_slugs),
             "executed_suites": sum(1 for s in suite_statuses if s["executed"]),
             "not_tested_suites": sum(1 for s in suite_statuses if not s["executed"]),
             "suites": suite_statuses,
+            "live_provider_gate": {
+                "execution_mode": "LIVE",
+                "provider_configured": gemini_configured,
+                "configured_model": configured_model,
+                "decision": live_decision,
+                "suites": live_suites,
+            },
         }

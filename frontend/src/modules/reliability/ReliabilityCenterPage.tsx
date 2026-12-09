@@ -8,6 +8,7 @@ import {
   ModeBadge,
   SuccessBanner,
 } from "../../shared/components/StatusWidgets";
+import { useLocale } from "../../shared/i18n/LocaleContext";
 import type {
   CircuitBreakerItem,
   DeadLetterJob,
@@ -18,6 +19,7 @@ import type {
 
 export function ReliabilityCenterPage() {
   const { activeWorkspace, hasPermission } = useAuth();
+  const { t, tx } = useLocale();
   const [overview, setOverview] = useState<ReliabilityOverview | null>(null);
   const [breakers, setBreakers] = useState<CircuitBreakerItem[]>([]);
   const [dlqJobs, setDlqJobs] = useState<DeadLetterJob[]>([]);
@@ -145,7 +147,7 @@ export function ReliabilityCenterPage() {
     }
   }
 
-  if (loading) return <LoadingState label="Loading Reliability & Error Handling Center..." />;
+  if (loading) return <LoadingState label={tx("Loading Reliability & Error Handling Center...", "Dayanıklılık ve Hata Yönetimi Merkezi yükleniyor...")} />;
 
   const openDlq = overview?.dlq_by_status?.OPEN ?? 0;
   const openCb = overview?.circuit_breakers_by_state?.OPEN ?? 0;
@@ -155,9 +157,9 @@ export function ReliabilityCenterPage() {
     <div className="page-container">
       <div className="page-header">
         <div>
-          <h1>Reliability &amp; Error Handling Center</h1>
+          <h1>{t("page.reliability.title")}</h1>
           <p className="muted">
-            Module 17 — Bounded retry policies, circuit breakers, idempotency-guarded Dead-Letter Queue (DLQ), and correlation-traced error events.
+            {t("page.reliability.subtitle")}
           </p>
         </div>
         <ModeBadge mode="SIMULATION" />
@@ -166,45 +168,45 @@ export function ReliabilityCenterPage() {
       <ErrorBanner error={error} onDismiss={() => setError(null)} />
       <SuccessBanner message={success} />
 
-      <div className="grid-cards">
-        <div className="card">
-          <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>Open Dead-Letter Jobs</div>
-          <div style={{ fontSize: 28, fontWeight: 700 }}>{openDlq}</div>
-          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            MEASURED · {dlqJobs.length} total tracked jobs
+      <div className="kpi-strip">
+        <div className="kpi-card accent-amber">
+          <div className="kpi-label">{tx("Open Dead-Letter Jobs", "Açık Ölü Mektup (DLQ) İşleri")}</div>
+          <div className="kpi-value">{openDlq}</div>
+          <div className="kpi-meta">
+            MEASURED · {dlqJobs.length} {tx("total tracked jobs", "toplam izlenen iş")}
           </div>
         </div>
-        <div className="card">
-          <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>Open Circuit Breakers</div>
-          <div style={{ fontSize: 28, fontWeight: 700 }}>{openCb}</div>
-          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            MEASURED · {breakers.length} registered dependencies
+        <div className="kpi-card accent-magenta">
+          <div className="kpi-label">{tx("Open Circuit Breakers", "Açık Devre Kesiciler")}</div>
+          <div className="kpi-value">{openCb}</div>
+          <div className="kpi-meta">
+            MEASURED · {breakers.length} {tx("registered dependencies", "kayıtlı bağımlılık")}
           </div>
         </div>
-        <div className="card">
-          <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>Classified Error Events</div>
-          <div style={{ fontSize: 28, fontWeight: 700 }}>{totalErr}</div>
-          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            MEASURED · Redacted &amp; correlation-traced
+        <div className="kpi-card">
+          <div className="kpi-label">{tx("Classified Error Events", "Sınıflandırılmış Hata Olayları")}</div>
+          <div className="kpi-value">{totalErr}</div>
+          <div className="kpi-meta">
+            MEASURED · {tx("Redacted & correlation-traced", "Redakte ve korelasyon izli")}
           </div>
         </div>
       </div>
 
       {hasPermission("reliability:manage") && (
         <section className="card" style={{ marginTop: 16 }}>
-          <h2>Resilience Policy Simulator (Local Safe Simulation)</h2>
+          <h2>{tx("Resilience Policy Simulator (Local Safe Simulation)", "Dayanıklılık Politikası Simülatörü (Yerel Güvenli Simülasyon)")}</h2>
           <form onSubmit={handleSimulate} className="form-stack">
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
               <label>
-                Dependency Key
+                {tx("Dependency Key", "Bağımlılık Anahtarı")}
                 <input className="input" value={depKey} onChange={(e) => setDepKey(e.target.value)} required />
               </label>
               <label>
-                Operation Name
+                {tx("Operation Name", "Operasyon Adı")}
                 <input className="input" value={opName} onChange={(e) => setOpName(e.target.value)} required />
               </label>
               <label>
-                Scenario
+                {tx("Scenario", "Senaryo")}
                 <select
                   className="select"
                   value={scenario}
@@ -218,10 +220,10 @@ export function ReliabilityCenterPage() {
                     )
                   }
                 >
-                  <option value="TRANSIENT_RECOVER">Transient Error -&gt; Backoff Recovery</option>
-                  <option value="ALWAYS_FAIL">Persistent Failure -&gt; Exhaust Retries &amp; DLQ</option>
-                  <option value="TIMEOUT">Timeout -&gt; Classify &amp; Open Circuit</option>
-                  <option value="NON_IDEMPOTENT_FAIL">Non-Idempotent Failure -&gt; Refuse Blind Retry</option>
+                  <option value="TRANSIENT_RECOVER">{tx("Transient Error -> Backoff Recovery", "Geçici Hata -> Geri Çekilme Kurtarma")}</option>
+                  <option value="ALWAYS_FAIL">{tx("Persistent Failure -> Exhaust Retries & DLQ", "Kalıcı Hata -> Denemeleri Tüket ve DLQ")}</option>
+                  <option value="TIMEOUT">{tx("Timeout -> Classify & Open Circuit", "Zaman Aşımı -> Sınıflandır ve Devreyi Aç")}</option>
+                  <option value="NON_IDEMPOTENT_FAIL">{tx("Non-Idempotent Failure -> Refuse Blind Retry", "Tekrarlanamaz Hata -> Kör Yeniden Denemeyi Reddet")}</option>
                 </select>
               </label>
             </div>
@@ -232,19 +234,19 @@ export function ReliabilityCenterPage() {
                 disabled={scenario === "NON_IDEMPOTENT_FAIL"}
                 onChange={(e) => setIsIdempotent(e.target.checked)}
               />
-              <span>Operation is idempotent (safe for automatic &amp; manual retry)</span>
+              <span>{tx("Operation is idempotent (safe for automatic & manual retry)", "Operasyon tekrarlanabilir (otomatik ve manuel yeniden deneme için güvenli)")}</span>
             </label>
             <div>
               <button type="submit" className="btn btn-primary" disabled={busy}>
-                {busy ? "Simulating..." : "Run Policy Simulation"}
+                {busy ? tx("Simulating...", "Simüle ediliyor...") : tx("Run Policy Simulation", "Politika Simülasyonunu Çalıştır")}
               </button>
             </div>
           </form>
           {simResult && (
             <div style={{ marginTop: 12, fontSize: 13 }}>
-              <strong>Result:</strong> {simResult.succeeded ? "SUCCEEDED" : "FAILED"} | Attempts:{" "}
-              <strong>{simResult.attempts_made}</strong> | Circuit: <strong>{simResult.circuit_state}</strong> |{" "}
-              Backoff schedule (ms): <code>{JSON.stringify(simResult.backoff_ms_schedule)}</code> | Correlation:{" "}
+              <strong>{tx("Result:", "Sonuç:")}</strong> {simResult.succeeded ? "SUCCEEDED" : "FAILED"} | {tx("Attempts:", "Denemeler:")}{" "}
+              <strong>{simResult.attempts_made}</strong> | {tx("Circuit:", "Devre:")} <strong>{simResult.circuit_state}</strong> |{" "}
+              {tx("Backoff schedule (ms):", "Geri çekilme (ms):")} <code>{JSON.stringify(simResult.backoff_ms_schedule)}</code> | {tx("Correlation:", "Korelasyon:")}{" "}
               <code>{simResult.correlation_id}</code>
               {simResult.dlq_job_id ? ` | DLQ Job: ${simResult.dlq_job_id}` : ""}
             </div>
@@ -253,23 +255,23 @@ export function ReliabilityCenterPage() {
       )}
 
       <section className="card" style={{ marginTop: 16 }}>
-        <h2>Circuit Breakers ({breakers.length})</h2>
+        <h2>{tx(`Circuit Breakers (${breakers.length})`, `Devre Kesiciler (${breakers.length})`)}</h2>
         {breakers.length === 0 ? (
           <EmptyState
-            title="No circuit breakers recorded yet"
-            description="Circuit breaker states appear automatically as protected dependencies execute."
+            title={tx("No circuit breakers recorded yet", "Henüz devre kesici kaydı yok")}
+            description={tx("Circuit breaker states appear automatically as protected dependencies execute.", "Korumalı bağımlılıklar çalıştıkça devre kesici durumları otomatik görünür.")}
           />
         ) : (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Dependency</th>
-                  <th>State</th>
-                  <th>Failures / Threshold</th>
-                  <th>Recovery (s)</th>
-                  <th>Last Error</th>
-                  <th>Action</th>
+                  <th>{tx("Dependency", "Bağımlılık")}</th>
+                  <th>{tx("State", "Durum")}</th>
+                  <th>{tx("Failures / Threshold", "Hata / Eşik")}</th>
+                  <th>{tx("Recovery (s)", "Kurtarma (sn)")}</th>
+                  <th>{tx("Last Error", "Son Hata")}</th>
+                  <th>{t("common.actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -292,7 +294,7 @@ export function ReliabilityCenterPage() {
                           disabled={busy}
                           onClick={() => void handleResetBreaker(cb.dependency_key)}
                         >
-                          Reset to CLOSED
+                          {tx("Reset to CLOSED", "CLOSED Durumuna Sıfırla")}
                         </button>
                       ) : (
                         <span className="muted">—</span>
@@ -307,24 +309,24 @@ export function ReliabilityCenterPage() {
       </section>
 
       <section className="card" style={{ marginTop: 16 }}>
-        <h2>Dead-Letter Queue (DLQ) ({dlqJobs.length})</h2>
+        <h2>{tx(`Dead-Letter Queue (DLQ) (${dlqJobs.length})`, `Ölü Mektup Kuyruğu (DLQ) (${dlqJobs.length})`)}</h2>
         {dlqJobs.length === 0 ? (
           <EmptyState
-            title="Dead-letter queue is empty"
-            description="Exhausted or non-idempotent failed operations are captured here for safe inspection."
+            title={tx("Dead-letter queue is empty", "Ölü mektup kuyruğu boş")}
+            description={tx("Exhausted or non-idempotent failed operations are captured here for safe inspection.", "Tükenen veya tekrarlanamaz başarısız işlemler güvenli inceleme için burada yakalanır.")}
           />
         ) : (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Dependency / Operation</th>
-                  <th>Status</th>
-                  <th>Category</th>
-                  <th>Idempotent</th>
-                  <th>Retries</th>
-                  <th>Last Error</th>
-                  <th>Actions</th>
+                  <th>{tx("Dependency / Operation", "Bağımlılık / Operasyon")}</th>
+                  <th>{t("common.status")}</th>
+                  <th>{tx("Category", "Kategori")}</th>
+                  <th>{tx("Idempotent", "Tekrarlanabilir")}</th>
+                  <th>{tx("Retries", "Deneme")}</th>
+                  <th>{tx("Last Error", "Son Hata")}</th>
+                  <th>{t("common.actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -338,7 +340,7 @@ export function ReliabilityCenterPage() {
                       <strong>{job.status}</strong>
                     </td>
                     <td>{job.error_category}</td>
-                    <td>{job.is_idempotent ? "YES" : "NO (Retry Guarded)"}</td>
+                    <td>{job.is_idempotent ? tx("YES", "EVET") : tx("NO (Retry Guarded)", "HAYIR (Yeniden Deneme Korumalı)")}</td>
                     <td className="mono">
                       {job.retry_count}/{job.max_retries}
                     </td>
@@ -352,12 +354,12 @@ export function ReliabilityCenterPage() {
                             disabled={busy || !job.is_idempotent}
                             title={
                               job.is_idempotent
-                                ? "Safely retry idempotent DLQ job"
-                                : "Blocked: non-idempotent job cannot be blindly retried"
+                                ? tx("Safely retry idempotent DLQ job", "Tekrarlanabilir DLQ işini güvenle yeniden dene")
+                                : tx("Blocked: non-idempotent job cannot be blindly retried", "Engelli: tekrarlanamaz iş körü körüne yeniden denenemez")
                             }
                             onClick={() => void handleRetryDlq(job.id)}
                           >
-                            Safe Retry
+                            {tx("Safe Retry", "Güvenli Yeniden Dene")}
                           </button>
                           <button
                             type="button"
@@ -365,7 +367,7 @@ export function ReliabilityCenterPage() {
                             disabled={busy}
                             onClick={() => void handleDiscardDlq(job.id)}
                           >
-                            Discard
+                            {tx("Discard", "Yok Say")}
                           </button>
                         </div>
                       ) : (
@@ -381,20 +383,20 @@ export function ReliabilityCenterPage() {
       </section>
 
       <section className="card" style={{ marginTop: 16 }}>
-        <h2>Recent Classified Error Events ({errors.length})</h2>
+        <h2>{tx(`Recent Classified Error Events (${errors.length})`, `Son Sınıflandırılmış Hata Olayları (${errors.length})`)}</h2>
         {errors.length === 0 ? (
-          <EmptyState title="No error events recorded" description="Error events appear here with correlation IDs and redacted messages." />
+          <EmptyState title={tx("No error events recorded", "Kayıtlı hata olayı yok")} description={tx("Error events appear here with correlation IDs and redacted messages.", "Hata olayları korelasyon kimlikleri ve redakte edilmiş mesajlarla burada görünür.")} />
         ) : (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Correlation ID</th>
-                  <th>Dependency / Operation</th>
-                  <th>Category</th>
-                  <th>Severity</th>
-                  <th>Attempt</th>
-                  <th>Message (Redacted)</th>
+                  <th>{tx("Correlation ID", "Korelasyon ID")}</th>
+                  <th>{tx("Dependency / Operation", "Bağımlılık / Operasyon")}</th>
+                  <th>{tx("Category", "Kategori")}</th>
+                  <th>{tx("Severity", "Önem")}</th>
+                  <th>{tx("Attempt", "Deneme")}</th>
+                  <th>{tx("Message (Redacted)", "Mesaj (Redakte)")}</th>
                 </tr>
               </thead>
               <tbody>

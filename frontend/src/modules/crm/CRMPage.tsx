@@ -7,6 +7,7 @@ import {
   LoadingState,
   SuccessBanner,
 } from "../../shared/components/StatusWidgets";
+import { useLocale } from "../../shared/i18n/LocaleContext";
 import type {
   CRMActivity,
   CRMCompany,
@@ -20,6 +21,7 @@ type CRMTab = "companies" | "contacts" | "leads" | "pipeline" | "activities";
 
 export function CRMPage() {
   const { activeWorkspace, hasPermission } = useAuth();
+  const { t, tx } = useLocale();
   const [tab, setTab] = useState<CRMTab>("companies");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -76,11 +78,11 @@ export function CRMPage() {
       setPipeline(pRes.data);
       setActivities(aRes.data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load CRM data.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to load CRM data.", "CRM verileri yüklenemedi."));
     } finally {
       setLoading(false);
     }
-  }, [search]);
+  }, [search, tx]);
 
   useEffect(() => {
     void loadCRM();
@@ -103,10 +105,10 @@ export function CRMPage() {
       setCompName("");
       setCompDomain("");
       setCompIndustry("");
-      setSuccess("Company created.");
+      setSuccess(tx("Company created.", "Şirket oluşturuldu."));
       await loadCRM();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to create company.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to create company.", "Şirket oluşturulamadı."));
     }
   }
 
@@ -114,10 +116,10 @@ export function CRMPage() {
     setError(null);
     try {
       await apiRequest(`/crm/companies/${id}/archive`, { method: "POST" });
-      setSuccess("Company archived.");
+      setSuccess(tx("Company archived.", "Şirket arşivlendi."));
       await loadCRM();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to archive company.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to archive company.", "Şirket arşivlenemedi."));
     }
   }
 
@@ -139,10 +141,10 @@ export function CRMPage() {
       setCtFirst("");
       setCtLast("");
       setCtEmail("");
-      setSuccess("Contact created.");
+      setSuccess(tx("Contact created.", "Kişi oluşturuldu."));
       await loadCRM();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to create contact.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to create contact.", "Kişi oluşturulamadı."));
     }
   }
 
@@ -164,10 +166,10 @@ export function CRMPage() {
       setLeadName("");
       setLeadEmail("");
       setLeadCompany("");
-      setSuccess("Lead created.");
+      setSuccess(tx("Lead created.", "Aday müşteri oluşturuldu."));
       await loadCRM();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to create lead.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to create lead.", "Aday müşteri oluşturulamadı."));
     }
   }
 
@@ -184,10 +186,10 @@ export function CRMPage() {
           probability: 30,
         }),
       });
-      setSuccess(`Lead '${lead.full_name}' converted into Company, Contact, and Opportunity.`);
+      setSuccess(tx(`Lead '${lead.full_name}' converted into Company, Contact, and Opportunity.`, `'${lead.full_name}' adayı Şirket, Kişi ve Fırsata dönüştürüldü.`));
       await loadCRM();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to convert lead.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to convert lead.", "Aday dönüştürülemedi."));
     }
   }
 
@@ -207,10 +209,10 @@ export function CRMPage() {
         }),
       });
       setOppTitle("");
-      setSuccess("Opportunity created.");
+      setSuccess(tx("Opportunity created.", "Satış fırsatı oluşturuldu."));
       await loadCRM();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to create opportunity.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to create opportunity.", "Satış fırsatı oluşturulamadı."));
     }
   }
 
@@ -222,10 +224,10 @@ export function CRMPage() {
         method: "POST",
         body: JSON.stringify({ stage }),
       });
-      setSuccess(`Opportunity moved to ${stage}.`);
+      setSuccess(tx(`Opportunity moved to ${stage}.`, `Fırsat ${stage} aşamasına taşındı.`));
       await loadCRM();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Invalid stage transition.");
+      setError(err instanceof ApiError ? err.message : tx("Invalid stage transition.", "Geçersiz aşama geçişi."));
     }
   }
 
@@ -248,10 +250,10 @@ export function CRMPage() {
       });
       setActSubject("");
       setActBody("");
-      setSuccess("Activity note added.");
+      setSuccess(tx("Activity note added.", "Aktivite notu eklendi."));
       await loadCRM();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to log activity.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to log activity.", "Aktivite kaydedilemedi."));
     }
   }
 
@@ -261,17 +263,17 @@ export function CRMPage() {
     <>
       <div className="page-header">
         <div>
-          <h1>CRM &amp; Sales Pipeline</h1>
+          <h1>{t("page.crm.title")}</h1>
           <p className="page-subtitle">
-            Manage customer accounts, contacts, lead qualification, pipeline stages, and activity notes.
+            {t("page.crm.subtitle")}
           </p>
         </div>
         <div className="topbar-controls">
           <input
-            aria-label="Search CRM records"
+            aria-label={tx("Search CRM records", "CRM kayıtlarında ara")}
             className="input"
             style={{ width: 220 }}
-            placeholder="Search CRM..."
+            placeholder={tx("Search CRM...", "CRM içinde ara...")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -279,14 +281,22 @@ export function CRMPage() {
       </div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {(["companies", "contacts", "leads", "pipeline", "activities"] as CRMTab[]).map((t) => (
+        {(
+          [
+            ["companies", tx("Companies", "Şirketler")],
+            ["contacts", tx("Contacts", "Kişiler")],
+            ["leads", tx("Leads", "Adaylar")],
+            ["pipeline", tx("Pipeline", "Satış Hunisi")],
+            ["activities", tx("Activities", "Aktiviteler")],
+          ] as Array<[CRMTab, string]>
+        ).map(([tabKey, label]) => (
           <button
-            key={t}
+            key={tabKey}
             type="button"
-            className={`btn ${tab === t ? "btn-primary" : ""}`}
-            onClick={() => setTab(t)}
+            className={`btn ${tab === tabKey ? "btn-primary" : ""}`}
+            onClick={() => setTab(tabKey)}
           >
-            {t.charAt(0).toUpperCase() + t.slice(1)}
+            {label}
           </button>
         ))}
       </div>
@@ -295,49 +305,49 @@ export function CRMPage() {
       <SuccessBanner message={success} />
 
       {loading ? (
-        <LoadingState label="Loading CRM records..." />
+        <LoadingState label={tx("Loading CRM records...", "CRM kayıtları yükleniyor...")} />
       ) : (
         <>
           {tab === "companies" && (
             <>
               {hasPermission("crm:write") && (
                 <section className="card">
-                  <h2 style={{ marginTop: 0, fontSize: 16 }}>Add Company Account</h2>
+                  <h2 style={{ marginTop: 0, fontSize: 16 }}>{tx("Add Company Account", "Şirket Hesabı Ekle")}</h2>
                   <form className="form-grid" onSubmit={(e) => void handleCreateCompany(e)}>
                     <div className="grid-cards">
                       <div className="field">
-                        <label htmlFor="c-name">Company Name</label>
+                        <label htmlFor="c-name">{tx("Company Name", "Şirket Adı")}</label>
                         <input id="c-name" className="input" required value={compName} onChange={(e) => setCompName(e.target.value)} />
                       </div>
                       <div className="field">
-                        <label htmlFor="c-domain">Domain</label>
+                        <label htmlFor="c-domain">{tx("Domain", "Alan Adı")}</label>
                         <input id="c-domain" className="input" placeholder="acme.com" value={compDomain} onChange={(e) => setCompDomain(e.target.value)} />
                       </div>
                       <div className="field">
-                        <label htmlFor="c-ind">Industry</label>
-                        <input id="c-ind" className="input" placeholder="SaaS / Manufacturing" value={compIndustry} onChange={(e) => setCompIndustry(e.target.value)} />
+                        <label htmlFor="c-ind">{tx("Industry", "Sektör")}</label>
+                        <input id="c-ind" className="input" placeholder={tx("SaaS / Manufacturing", "SaaS / Üretim")} value={compIndustry} onChange={(e) => setCompIndustry(e.target.value)} />
                       </div>
                     </div>
                     <div>
-                      <button type="submit" className="btn btn-primary">Create Company</button>
+                      <button type="submit" className="btn btn-primary">{tx("Create Company", "Şirket Oluştur")}</button>
                     </div>
                   </form>
                 </section>
               )}
 
               {companies.length === 0 ? (
-                <EmptyState title="No companies yet" description="Create your first customer company or import via CSV." />
+                <EmptyState title={tx("No companies yet", "Henüz şirket yok")} description={tx("Create your first customer company or import via CSV.", "İlk müşteri şirketinizi oluşturun veya CSV ile içe aktarın.")} />
               ) : (
                 <section className="card">
                   <div className="table-wrap">
                     <table>
                       <thead>
                         <tr>
-                          <th>Name</th>
-                          <th>Domain</th>
-                          <th>Industry</th>
-                          <th>Status</th>
-                          {hasPermission("crm:archive") && <th>Actions</th>}
+                          <th>{t("common.name")}</th>
+                          <th>{tx("Domain", "Alan Adı")}</th>
+                          <th>{tx("Industry", "Sektör")}</th>
+                          <th>{t("common.status")}</th>
+                          {hasPermission("crm:archive") && <th>{t("common.actions")}</th>}
                         </tr>
                       </thead>
                       <tbody>
@@ -351,7 +361,7 @@ export function CRMPage() {
                               <td>
                                 {c.status === "ACTIVE" && (
                                   <button type="button" className="btn" onClick={() => void handleArchiveCompany(c.id)}>
-                                    Archive
+                                    {tx("Archive", "Arşivle")}
                                   </button>
                                 )}
                               </td>
@@ -370,25 +380,25 @@ export function CRMPage() {
             <>
               {hasPermission("crm:write") && (
                 <section className="card">
-                  <h2 style={{ marginTop: 0, fontSize: 16 }}>Add Contact</h2>
+                  <h2 style={{ marginTop: 0, fontSize: 16 }}>{tx("Add Contact", "Kişi Ekle")}</h2>
                   <form className="form-grid" onSubmit={(e) => void handleCreateContact(e)}>
                     <div className="grid-cards">
                       <div className="field">
-                        <label htmlFor="ct-f">First Name</label>
+                        <label htmlFor="ct-f">{tx("First Name", "Ad")}</label>
                         <input id="ct-f" className="input" required value={ctFirst} onChange={(e) => setCtFirst(e.target.value)} />
                       </div>
                       <div className="field">
-                        <label htmlFor="ct-l">Last Name</label>
+                        <label htmlFor="ct-l">{tx("Last Name", "Soyad")}</label>
                         <input id="ct-l" className="input" required value={ctLast} onChange={(e) => setCtLast(e.target.value)} />
                       </div>
                       <div className="field">
-                        <label htmlFor="ct-e">Email</label>
+                        <label htmlFor="ct-e">{t("common.email")}</label>
                         <input id="ct-e" type="email" className="input" value={ctEmail} onChange={(e) => setCtEmail(e.target.value)} />
                       </div>
                       <div className="field">
-                        <label htmlFor="ct-c">Company</label>
+                        <label htmlFor="ct-c">{tx("Company", "Şirket")}</label>
                         <select id="ct-c" className="select" value={ctCompanyId} onChange={(e) => setCtCompanyId(e.target.value)}>
-                          <option value="">None</option>
+                          <option value="">{tx("None", "Yok")}</option>
                           {companies.map((c) => (
                             <option key={c.id} value={c.id}>{c.name}</option>
                           ))}
@@ -396,7 +406,7 @@ export function CRMPage() {
                       </div>
                     </div>
                     <div>
-                      <button type="submit" className="btn btn-primary">Create Contact</button>
+                      <button type="submit" className="btn btn-primary">{tx("Create Contact", "Kişi Oluştur")}</button>
                     </div>
                   </form>
                 </section>
@@ -405,7 +415,7 @@ export function CRMPage() {
                 <div className="table-wrap">
                   <table>
                     <thead>
-                      <tr><th>Name</th><th>Email</th><th>Status</th></tr>
+                      <tr><th>{t("common.name")}</th><th>{t("common.email")}</th><th>{t("common.status")}</th></tr>
                     </thead>
                     <tbody>
                       {contacts.map((ct) => (
@@ -426,28 +436,28 @@ export function CRMPage() {
             <>
               {hasPermission("crm:write") && (
                 <section className="card">
-                  <h2 style={{ marginTop: 0, fontSize: 16 }}>Add Lead</h2>
+                  <h2 style={{ marginTop: 0, fontSize: 16 }}>{tx("Add Lead", "Aday Müşteri Ekle")}</h2>
                   <form className="form-grid" onSubmit={(e) => void handleCreateLead(e)}>
                     <div className="grid-cards">
                       <div className="field">
-                        <label htmlFor="ld-name">Full Name</label>
+                        <label htmlFor="ld-name">{tx("Full Name", "Ad Soyad")}</label>
                         <input id="ld-name" className="input" required value={leadName} onChange={(e) => setLeadName(e.target.value)} />
                       </div>
                       <div className="field">
-                        <label htmlFor="ld-email">Email</label>
+                        <label htmlFor="ld-email">{t("common.email")}</label>
                         <input id="ld-email" type="email" className="input" value={leadEmail} onChange={(e) => setLeadEmail(e.target.value)} />
                       </div>
                       <div className="field">
-                        <label htmlFor="ld-comp">Company Name</label>
+                        <label htmlFor="ld-comp">{tx("Company Name", "Şirket Adı")}</label>
                         <input id="ld-comp" className="input" value={leadCompany} onChange={(e) => setLeadCompany(e.target.value)} />
                       </div>
                       <div className="field">
-                        <label htmlFor="ld-src">Source</label>
+                        <label htmlFor="ld-src">{tx("Source", "Kaynak")}</label>
                         <input id="ld-src" className="input" value={leadSource} onChange={(e) => setLeadSource(e.target.value)} />
                       </div>
                     </div>
                     <div>
-                      <button type="submit" className="btn btn-primary">Create Lead</button>
+                      <button type="submit" className="btn btn-primary">{tx("Create Lead", "Aday Oluştur")}</button>
                     </div>
                   </form>
                 </section>
@@ -456,7 +466,7 @@ export function CRMPage() {
                 <div className="table-wrap">
                   <table>
                     <thead>
-                      <tr><th>Lead</th><th>Company</th><th>Source</th><th>Status</th><th>Action</th></tr>
+                      <tr><th>{tx("Lead", "Aday")}</th><th>{tx("Company", "Şirket")}</th><th>{tx("Source", "Kaynak")}</th><th>{t("common.status")}</th><th>{t("common.actions")}</th></tr>
                     </thead>
                     <tbody>
                       {leads.map((ld) => (
@@ -468,7 +478,7 @@ export function CRMPage() {
                           <td>
                             {hasPermission("crm:write") && !["CONVERTED", "DISQUALIFIED", "ARCHIVED"].includes(ld.status) && (
                               <button type="button" className="btn btn-primary" onClick={() => void handleConvertLead(ld)}>
-                                Convert to Deal
+                                {tx("Convert to Deal", "Fırsata Dönüştür")}
                               </button>
                             )}
                           </td>
@@ -488,28 +498,28 @@ export function CRMPage() {
                   <div key={st.stage} className="card">
                     <div className="mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>{st.stage}</div>
                     <div style={{ fontSize: 22, fontWeight: 700 }}>${st.total_value}</div>
-                    <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{st.count} deals</div>
+                    <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{st.count} {tx("deals", "fırsat")}</div>
                   </div>
                 ))}
               </div>
 
               {hasPermission("crm:write") && (
                 <section className="card">
-                  <h2 style={{ marginTop: 0, fontSize: 16 }}>Create Sales Opportunity</h2>
+                  <h2 style={{ marginTop: 0, fontSize: 16 }}>{tx("Create Sales Opportunity", "Satış Fırsatı Oluştur")}</h2>
                   <form className="form-grid" onSubmit={(e) => void handleCreateOpportunity(e)}>
                     <div className="grid-cards">
                       <div className="field">
-                        <label htmlFor="opp-t">Opportunity Title</label>
+                        <label htmlFor="opp-t">{tx("Opportunity Title", "Fırsat Başlığı")}</label>
                         <input id="opp-t" className="input" required value={oppTitle} onChange={(e) => setOppTitle(e.target.value)} />
                       </div>
                       <div className="field">
-                        <label htmlFor="opp-a">Amount (USD)</label>
+                        <label htmlFor="opp-a">{tx("Amount (USD)", "Tutar (USD)")}</label>
                         <input id="opp-a" className="input" required value={oppAmount} onChange={(e) => setOppAmount(e.target.value)} />
                       </div>
                       <div className="field">
-                        <label htmlFor="opp-c">Company</label>
+                        <label htmlFor="opp-c">{tx("Company", "Şirket")}</label>
                         <select id="opp-c" className="select" value={oppCompanyId} onChange={(e) => setOppCompanyId(e.target.value)}>
-                          <option value="">None</option>
+                          <option value="">{tx("None", "Yok")}</option>
                           {companies.map((c) => (
                             <option key={c.id} value={c.id}>{c.name}</option>
                           ))}
@@ -517,7 +527,7 @@ export function CRMPage() {
                       </div>
                     </div>
                     <div>
-                      <button type="submit" className="btn btn-primary">Create Opportunity</button>
+                      <button type="submit" className="btn btn-primary">{tx("Create Opportunity", "Fırsat Oluştur")}</button>
                     </div>
                   </form>
                 </section>
@@ -527,7 +537,7 @@ export function CRMPage() {
                 <div className="table-wrap">
                   <table>
                     <thead>
-                      <tr><th>Deal</th><th>Stage</th><th>Value</th><th>Prob.</th><th>Advance Stage</th></tr>
+                      <tr><th>{tx("Deal", "Fırsat")}</th><th>{tx("Stage", "Aşama")}</th><th>{tx("Value", "Değer")}</th><th>{tx("Prob.", "Olasılık")}</th><th>{tx("Advance Stage", "Aşama İlerlet")}</th></tr>
                     </thead>
                     <tbody>
                       {opportunities.map((opp) => (
@@ -564,27 +574,27 @@ export function CRMPage() {
             <>
               {hasPermission("crm:write") && companies.length > 0 && (
                 <section className="card">
-                  <h2 style={{ marginTop: 0, fontSize: 16 }}>Log Company Note / Follow-up</h2>
+                  <h2 style={{ marginTop: 0, fontSize: 16 }}>{tx("Log Company Note / Follow-up", "Şirket Notu / Takip Kaydet")}</h2>
                   <form className="form-grid" onSubmit={(e) => void handleCreateActivity(e)}>
                     <div className="field">
-                      <label htmlFor="act-comp">Company</label>
+                      <label htmlFor="act-comp">{tx("Company", "Şirket")}</label>
                       <select id="act-comp" className="select" required value={actEntityId} onChange={(e) => setActEntityId(e.target.value)}>
-                        <option value="">Select company...</option>
+                        <option value="">{tx("Select company...", "Şirket seçin...")}</option>
                         {companies.map((c) => (
                           <option key={c.id} value={c.id}>{c.name}</option>
                         ))}
                       </select>
                     </div>
                     <div className="field">
-                      <label htmlFor="act-sub">Subject</label>
+                      <label htmlFor="act-sub">{tx("Subject", "Konu")}</label>
                       <input id="act-sub" className="input" required value={actSubject} onChange={(e) => setActSubject(e.target.value)} />
                     </div>
                     <div className="field">
-                      <label htmlFor="act-body">Notes</label>
+                      <label htmlFor="act-body">{tx("Notes", "Notlar")}</label>
                       <textarea id="act-body" className="textarea" rows={2} value={actBody} onChange={(e) => setActBody(e.target.value)} />
                     </div>
                     <div>
-                      <button type="submit" className="btn btn-primary">Save Note</button>
+                      <button type="submit" className="btn btn-primary">{tx("Save Note", "Notu Kaydet")}</button>
                     </div>
                   </form>
                 </section>
@@ -592,7 +602,7 @@ export function CRMPage() {
               <section className="card">
                 <div className="table-wrap">
                   <table>
-                    <thead><tr><th>Time</th><th>Type</th><th>Subject</th><th>Details</th></tr></thead>
+                    <thead><tr><th>{t("common.time")}</th><th>{tx("Type", "Tür")}</th><th>{tx("Subject", "Konu")}</th><th>{t("common.details")}</th></tr></thead>
                     <tbody>
                       {activities.map((a) => (
                         <tr key={a.id}>

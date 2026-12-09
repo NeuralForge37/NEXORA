@@ -4,24 +4,30 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from urllib.parse import urlencode
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 
 from app.core.config import Settings, get_settings
 from app.core.database import DatabaseManager
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
-from app.core.rate_limit import InMemorySlidingWindowLimiter
+from app.core.rate_limit import build_rate_limiter
 from app.core.security import AES256GCMEnvelopeCipher
 from app.modules.agents.router import router as agents_router
 from app.modules.approvals.router import router as approvals_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import auth_router, org_router, rbac_router
+from app.modules.beta_controls.router import owner_limits_router, usage_router
+from app.modules.byok.router import router as byok_router
+from app.modules.channels.router import gmail_router, inbox_router, telegram_router
 from app.modules.crm.router import router as crm_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.data_management.router import router as data_router
+from app.modules.docs_onboarding.router import router as docs_onboarding_router
 from app.modules.evaluations.router import router as evals_router
 from app.modules.integrations.router import router as integrations_router
 from app.modules.marketplace.router import router as marketplace_router
@@ -30,17 +36,21 @@ from app.modules.notifications.router import router as notifications_router
 from app.modules.observability.router import router as observability_router
 from app.modules.observability.telemetry import RequestTelemetryCollector
 from app.modules.operations.router import router as ops_router
+from app.modules.owner_admin.router import router as owner_analytics_router
 from app.modules.prompts.router import router as prompts_router
 from app.modules.rag.router import router as rag_router
 from app.modules.reliability.router import router as reliability_router
 from app.modules.reliability_lab.router import router as reliability_lab_router
 from app.modules.reports.router import router as reports_router
 from app.modules.security_testing.router import router as security_testing_router
+from app.modules.support.router import owner_support_router, support_router
 from app.modules.system.router import system_router
+from app.modules.training.router import router as training_router
 from app.modules.vault.router import router as vault_router
 from app.modules.voice.router import router as voice_router
 from app.modules.whatsapp.router import router as whatsapp_router
 from app.modules.workflows.router import router as workflows_router
+from app.modules.workflows.scheduler import WorkflowSchedulerWorker
 from app.modules.workspaces.router import router as workspaces_router
 
 
@@ -57,16 +67,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app_env=resolved_settings.app_env,
             key_version=resolved_settings.vault_key_version,
         )
+        rate_limiter = build_rate_limiter(resolved_settings)
         app.state.settings = resolved_settings
         app.state.db_manager = db_manager
         app.state.vault_cipher = vault_cipher
-        app.state.rate_limiter = InMemorySlidingWindowLimiter()
+        app.state.rate_limiter = rate_limiter
         app.state.telemetry_collector = RequestTelemetryCollector(
             max_samples=resolved_settings.observability_max_in_memory_samples
         )
+        scheduler_worker = WorkflowSchedulerWorker(
+            db_manager=db_manager,
+            settings=resolved_settings,
+            vault_cipher=vault_cipher,
+        )
+        app.state.workflow_scheduler = scheduler_worker
+        if resolved_settings.workflow_scheduler_enabled:
+            scheduler_worker.start()
         try:
             yield
         finally:
+            await scheduler_worker.stop()
+            await rate_limiter.close()
             await db_manager.dispose()
 
     app = FastAPI(
@@ -116,7 +137,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(reliability_lab_router)
     api_v1.include_router(reliability_router)
     api_v1.include_router(observability_router)
+    api_v1.include_router(docs_onboarding_router)
+    api_v1.include_router(training_router)
+    api_v1.include_router(byok_router)
+    api_v1.include_router(usage_router)
+    api_v1.include_router(owner_limits_router)
+    api_v1.include_router(owner_analytics_router)
+    api_v1.include_router(support_router)
+    api_v1.include_router(owner_support_router)
+    api_v1.include_router(telegram_router)
+    api_v1.include_router(gmail_router)
+    api_v1.include_router(inbox_router)
     app.include_router(api_v1)
+
+    @app.get("/auth/google/callback", include_in_schema=False)
+    async def root_google_oauth_callback_bridge(request: Request) -> RedirectResponse:
+        """Redirect browser Google OAuth callbacks arriving at backend root to frontend SPA."""
+        frontend_base = request.app.state.settings.frontend_base_url.rstrip("/")
+        query = urlencode(dict(request.query_params))
+        target = f"{frontend_base}/auth/google/callback"
+        if query:
+            target = f"{target}?{query}"
+        return RedirectResponse(url=target, status_code=302)
 
     return app
 

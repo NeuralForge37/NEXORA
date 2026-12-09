@@ -17,8 +17,12 @@ from app.modules.agents import models as _agent_models  # noqa: F401
 from app.modules.approvals import models as _approval_models  # noqa: F401
 from app.modules.audit import models as _audit_models  # noqa: F401
 from app.modules.auth import models as _auth_models  # noqa: F401
+from app.modules.beta_controls import models as _beta_controls_models  # noqa: F401
+from app.modules.byok import models as _byok_models  # noqa: F401
+from app.modules.channels import models as _channels_models  # noqa: F401
 from app.modules.crm import models as _crm_models  # noqa: F401
 from app.modules.data_management import models as _data_models  # noqa: F401
+from app.modules.docs_onboarding import models as _docs_onboarding_models  # noqa: F401
 from app.modules.evaluations import models as _eval_models  # noqa: F401
 from app.modules.integrations import models as _integrations_models  # noqa: F401
 from app.modules.marketplace import models as _marketplace_models  # noqa: F401
@@ -31,6 +35,9 @@ from app.modules.rag import models as _rag_models  # noqa: F401
 from app.modules.reliability import models as _reliability_models  # noqa: F401
 from app.modules.reliability_lab import models as _reliability_lab_models  # noqa: F401
 from app.modules.security_testing import models as _security_testing_models  # noqa: F401
+from app.modules.support import models as _support_models  # noqa: F401
+from app.modules.system import models as _system_models  # noqa: F401
+from app.modules.training import models as _training_models  # noqa: F401
 from app.modules.vault import models as _vault_models  # noqa: F401
 from app.modules.voice import models as _voice_models  # noqa: F401
 from app.modules.whatsapp import models as _whatsapp_models  # noqa: F401

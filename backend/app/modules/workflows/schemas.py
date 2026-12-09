@@ -26,6 +26,9 @@ class WorkflowTriggerConfig(BaseModel):
     event_name: str | None = Field(default=None, max_length=120)
     cron_expression: str | None = Field(default=None, max_length=100)
     webhook_slug: str | None = Field(default=None, max_length=120)
+    interval_seconds: int | None = Field(default=None, ge=60, le=86400)
+    max_retries: int | None = Field(default=None, ge=0, le=2)
+    schedule_enabled: bool = True
 
 
 class WorkflowCreateRequest(BaseModel):
@@ -97,6 +100,12 @@ class WorkflowExecuteRequest(BaseModel):
     workspace_id: str | None = Field(default=None, max_length=36)
     version_number: int | None = Field(default=None, ge=1)
     requested_environment: Literal["SIMULATION", "LOCAL", "SANDBOX", "LIVE"] | None = None
+    approval_id: str | None = Field(default=None, max_length=36)
+
+
+class WorkflowReplayRequest(BaseModel):
+    mode: Literal["from_failed_step", "full"] = "from_failed_step"
+    input_override: dict[str, Any] | None = None
     approval_id: str | None = Field(default=None, max_length=36)
 
 

@@ -97,6 +97,8 @@ def _check_rbac_matrix() -> ExecutedSecurityCheck:
 
     if Permission.APPROVALS_DECIDE in operator_perms:
         violations.append("AGENT_OPERATOR must not hold approvals:decide")
+    if Permission.OWNER_ADMIN in ROLE_PERMISSIONS[RoleName.TENANT_ADMIN]:
+        violations.append("TENANT_ADMIN must not hold platform owner:admin permission")
 
     passed = len(violations) == 0
     return ExecutedSecurityCheck(
@@ -124,7 +126,15 @@ def _check_rbac_matrix() -> ExecutedSecurityCheck:
 async def _check_cross_tenant_idor(db: AsyncSession, ctx: AuthContext) -> ExecutedSecurityCheck:
     started = time.perf_counter()
     # 1. Verify tenant-scoped tables include organization_id column
-    global_exempt = {"organizations", "users", "alembic_version"}
+    # Legitimately global (non-tenant) tables: organizations, users, alembic_version,
+    # pre-authentication oauth_login_states, and platform-owner singleton beta_capacity_config.
+    global_exempt = {
+        "organizations",
+        "users",
+        "alembic_version",
+        "oauth_login_states",
+        "beta_capacity_config",
+    }
     missing_org_col = [
         tbl.name
         for tbl in Base.metadata.sorted_tables

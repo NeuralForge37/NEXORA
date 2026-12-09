@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 from typing import Any
 
 import httpx
@@ -10,7 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.database import new_uuid, utcnow
-from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
+from app.core.exceptions import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ValidationDomainError,
+)
 from app.core.rbac import AuthContext
 from app.core.security import AES256GCMEnvelopeCipher
 from app.modules.audit.models import AuditOutcome
@@ -22,16 +28,27 @@ from app.modules.marketplace.models import AutomationProviderConnection
 from app.modules.marketplace.schemas import (
     ProviderConnectionCreateRequest,
     ProviderConnectionResponse,
+    ProviderReauthorizeRequest,
     ProviderTriggerRequest,
 )
 from app.modules.mcp_gateway.models import MCPServerRegistration
 from app.modules.mcp_gateway.security import DNSResolver
 from app.modules.vault.models import VaultSecret
+from app.modules.vault.schemas import SecretCreateRequest, SecretUpdateRequest
 from app.modules.vault.service import VaultService
 from app.modules.workspaces.models import Workspace
 
+_PROVIDER_AUTH_META: dict[str, tuple[str, list[str]]] = {
+    "n8n": ("API_KEY_OR_WEBHOOK_VAULT", ["workflows:trigger", "webhooks:send"]),
+    "make": ("WEBHOOK_TOKEN_VAULT", ["scenarios:trigger", "webhooks:send"]),
+    "zapier": ("CATCH_HOOK_VAULT", ["hooks:trigger"]),
+}
+
 
 def _conn_to_resp(c: AutomationProviderConnection) -> ProviderConnectionResponse:
+    auth_type, req_perms = _PROVIDER_AUTH_META.get(
+        c.provider_key, ("API_KEY_VAULT", ["integrations:execute"])
+    )
     return ProviderConnectionResponse(
         id=c.id,
         organization_id=c.organization_id,
@@ -46,6 +63,8 @@ def _conn_to_resp(c: AutomationProviderConnection) -> ProviderConnectionResponse
         vault_secret_id=c.vault_secret_id,
         last_health_status=c.last_health_status,
         last_error_summary=c.last_error_summary,
+        auth_type=auth_type,
+        required_permissions=req_perms,
         approved_by=c.approved_by,
         created_at=c.created_at,
         updated_at=c.updated_at,
@@ -284,6 +303,146 @@ class MarketplaceService:
             await db.commit()
         await db.refresh(row)
         return _conn_to_resp(row)
+
+    @staticmethod
+    async def reauthorize_provider(
+        db: AsyncSession,
+        *,
+        ctx: AuthContext,
+        provider_id: str,
+        payload: ProviderReauthorizeRequest,
+        vault_cipher: AES256GCMEnvelopeCipher,
+    ) -> ProviderConnectionResponse:
+        """Rotate or re-bind tenant Vault credentials for an existing integration connection."""
+        row = await MarketplaceService.get_provider(
+            db, organization_id=ctx.organization_id, provider_id=provider_id
+        )
+        if not payload.vault_secret_id and not payload.api_credential:
+            raise ValidationDomainError(
+                "Provide either an existing tenant vault_secret_id or a new api_credential to reauthorize."
+            )
+
+        if payload.vault_secret_id:
+            secret = await db.scalar(
+                select(VaultSecret).where(
+                    VaultSecret.id == payload.vault_secret_id,
+                    VaultSecret.organization_id == ctx.organization_id,
+                )
+            )
+            if secret is None:
+                raise NotFoundError("Referenced Vault secret not found in the active organization.")
+            row.vault_secret_id = secret.id
+        elif payload.api_credential:
+            if row.vault_secret_id:
+                await VaultService.update_secret(
+                    db,
+                    ctx=ctx,
+                    cipher=vault_cipher,
+                    secret_id=row.vault_secret_id,
+                    payload=SecretUpdateRequest(secret_value=payload.api_credential.strip()),
+                    execution_mode=row.environment_mode,
+                )
+            else:
+                created = await VaultService.create_secret(
+                    db,
+                    ctx=ctx,
+                    cipher=vault_cipher,
+                    payload=SecretCreateRequest(
+                        name=f"INT_{row.provider_key.upper()}_{secrets.token_hex(4).upper()}",
+                        provider=row.provider_key,
+                        description=f"Reauthorized credential for {row.name}",
+                        secret_value=payload.api_credential.strip(),
+                        workspace_id=row.workspace_id,
+                    ),
+                    execution_mode=row.environment_mode,
+                )
+                row.vault_secret_id = created.id
+
+        if payload.reactivate and row.approval_status == "APPROVED":
+            row.status = "APPROVED"
+        row.last_health_status = "REAUTHORIZED_PENDING_CHECK"
+        row.last_error_summary = None
+        row.updated_at = utcnow()
+
+        async with AuditService.org_chain_guard(ctx.organization_id):
+            await AuditService.append_event(
+                db,
+                organization_id=ctx.organization_id,
+                workspace_id=row.workspace_id,
+                actor_user_id=ctx.user_id,
+                actor_email=ctx.email,
+                action="integration.provider.reauthorized",
+                resource_type="automation_provider_connection",
+                resource_id=row.id,
+                outcome=AuditOutcome.SUCCESS,
+                request_id=ctx.request_id,
+                execution_mode=row.environment_mode,
+                metadata={"provider_key": row.provider_key, "slug": row.slug},
+            )
+            await db.commit()
+        await db.refresh(row)
+        return _conn_to_resp(row)
+
+    @staticmethod
+    async def disconnect_provider(
+        db: AsyncSession,
+        *,
+        ctx: AuthContext,
+        provider_id: str,
+        revoke_secret: bool = True,
+    ) -> dict[str, Any]:
+        """Disconnect provider connection and optionally destroy its tenant-scoped Vault secret."""
+        row = await MarketplaceService.get_provider(
+            db, organization_id=ctx.organization_id, provider_id=provider_id
+        )
+        secret_id = row.vault_secret_id
+        slug = row.slug
+        provider_key = row.provider_key
+        ws_id = row.workspace_id
+        env_mode = row.environment_mode
+
+        await db.delete(row)
+        await db.flush()
+
+        secret_revoked = False
+        if revoke_secret and secret_id:
+            try:
+                await VaultService.delete_secret(
+                    db,
+                    ctx=ctx,
+                    secret_id=secret_id,
+                    execution_mode=env_mode,
+                )
+                secret_revoked = True
+            except NotFoundError:
+                secret_revoked = False
+
+        async with AuditService.org_chain_guard(ctx.organization_id):
+            await AuditService.append_event(
+                db,
+                organization_id=ctx.organization_id,
+                workspace_id=ws_id,
+                actor_user_id=ctx.user_id,
+                actor_email=ctx.email,
+                action="integration.provider.disconnected",
+                resource_type="automation_provider_connection",
+                resource_id=provider_id,
+                outcome=AuditOutcome.SUCCESS,
+                request_id=ctx.request_id,
+                execution_mode=env_mode,
+                metadata={
+                    "provider_key": provider_key,
+                    "slug": slug,
+                    "secret_revoked": secret_revoked,
+                },
+            )
+            await db.commit()
+
+        return {
+            "disconnected": True,
+            "provider_id": provider_id,
+            "secret_revoked": secret_revoked,
+        }
 
     @staticmethod
     async def check_provider_health(

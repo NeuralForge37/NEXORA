@@ -7,6 +7,7 @@ import {
   LoadingState,
   ModeBadge,
 } from "../../shared/components/StatusWidgets";
+import { useLocale } from "../../shared/i18n/LocaleContext";
 import type {
   RAGAnswerResult,
   RAGDocument,
@@ -15,6 +16,7 @@ import type {
 
 export function KnowledgePage() {
   const { activeWorkspace, hasPermission } = useAuth();
+  const { t, tx } = useLocale();
   const [docs, setDocs] = useState<RAGDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -40,11 +42,11 @@ export function KnowledgePage() {
       const res = await apiRequest<RAGDocument[]>(`/rag/documents${wsQuery}`);
       setDocs(res.data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load knowledge documents.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to load knowledge documents.", "Bilgi belgeleri yüklenemedi."));
     } finally {
       setLoading(false);
     }
-  }, [activeWorkspace]);
+  }, [activeWorkspace, tx]);
 
   useEffect(() => {
     void loadDocs();
@@ -67,13 +69,16 @@ export function KnowledgePage() {
         }),
       });
       setNotice(
-        `Indexed "${res.data.title}" into ${res.data.chunk_count} chunk(s) (${res.data.embedding_provider}).`
+        tx(
+          `Indexed "${res.data.title}" into ${res.data.chunk_count} chunk(s) (${res.data.embedding_provider}).`,
+          `"${res.data.title}" ${res.data.chunk_count} parçaya indekslendi (${res.data.embedding_provider}).`
+        )
       );
       setTitle("");
       setContent("");
       await loadDocs();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Document ingestion failed.");
+      setError(err instanceof ApiError ? err.message : tx("Document ingestion failed.", "Belge içe aktarma başarısız."));
     }
   }
 
@@ -81,10 +86,10 @@ export function KnowledgePage() {
     setError(null);
     try {
       await apiRequest(`/rag/documents/${docId}`, { method: "DELETE" });
-      setNotice("Document and indexed chunks deleted.");
+      setNotice(tx("Document and indexed chunks deleted.", "Belge ve indekslenmiş parçalar silindi."));
       await loadDocs();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Delete failed.");
+      setError(err instanceof ApiError ? err.message : tx("Delete failed.", "Silme başarısız."));
     }
   }
 
@@ -104,7 +109,7 @@ export function KnowledgePage() {
       });
       setQueryRes(res.data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Knowledge retrieval failed.");
+      setError(err instanceof ApiError ? err.message : tx("Knowledge retrieval failed.", "Bilgi arama başarısız."));
     } finally {
       setBusy(false);
     }
@@ -126,7 +131,7 @@ export function KnowledgePage() {
       });
       setAnswerRes(res.data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Document Intelligence answer failed.");
+      setError(err instanceof ApiError ? err.message : tx("Document Intelligence answer failed.", "Belge Zekası yanıtı başarısız."));
     } finally {
       setBusy(false);
     }
@@ -136,12 +141,12 @@ export function KnowledgePage() {
     <>
       <div className="page-header">
         <div>
-          <h1>Knowledge Base &amp; Document Intelligence (RAG)</h1>
+          <h1>{t("page.knowledge.title")}</h1>
           <p className="page-subtitle">
-            Tenant- and workspace-isolated document chunking, retrieval, untrusted-data prompt-injection boundaries, and cited answers. Local offline mode uses a deterministic test embedder on SQLite.
+            {t("page.knowledge.subtitle")}
           </p>
         </div>
-        <ModeBadge mode="SIMULATION" />
+        <ModeBadge mode="TESTED" />
       </div>
 
       <ErrorBanner error={error} onDismiss={() => setError(null)} />
@@ -154,11 +159,11 @@ export function KnowledgePage() {
       <div className="grid-cards" style={{ marginBottom: 16 }}>
         {hasPermission("rag:write") && (
           <section className="card">
-            <h2 style={{ marginTop: 0, fontSize: 17 }}>Ingest Knowledge Document</h2>
+            <h2 style={{ marginTop: 0, fontSize: 17 }}>{tx("Ingest Knowledge Document", "Bilgi Belgesi Ekle")}</h2>
             <form onSubmit={(e) => void handleIngest(e)} style={{ display: "grid", gap: 10 }}>
               <input
                 className="input"
-                placeholder="Document title (e.g. Refund & SLA Policy 2026)"
+                placeholder={tx("Document title (e.g. Refund & SLA Policy 2026)", "Belge başlığı (örn. İade ve SLA Politikası 2026)")}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
@@ -166,13 +171,13 @@ export function KnowledgePage() {
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
                 <input
                   className="input"
-                  placeholder="Source type (policy, sop, wiki)"
+                  placeholder={tx("Source type (policy, sop, wiki)", "Kaynak türü (policy, sop, wiki)")}
                   value={sourceType}
                   onChange={(e) => setSourceType(e.target.value)}
                 />
                 <input
                   className="input"
-                  placeholder="Department tag"
+                  placeholder={tx("Department tag", "Departman etiketi")}
                   value={departmentTag}
                   onChange={(e) => setDepartmentTag(e.target.value)}
                 />
@@ -180,32 +185,32 @@ export function KnowledgePage() {
               <textarea
                 className="input"
                 rows={5}
-                placeholder="Paste plain text / markdown policy content..."
+                placeholder={tx("Paste plain text / markdown policy content...", "Düz metin veya markdown politika içeriğini yapıştırın...")}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 required
               />
               <button type="submit" className="btn btn-primary">
-                Ingest &amp; Index Document
+                {tx("Ingest & Index Document", "Belgeyi Aktar ve İndeksle")}
               </button>
             </form>
           </section>
         )}
 
         <section className="card">
-          <h2 style={{ marginTop: 0, fontSize: 17 }}>Query &amp; Grounded Q&amp;A (Workflow 3)</h2>
+          <h2 style={{ marginTop: 0, fontSize: 17 }}>{tx("Query & Grounded Q&A (Workflow 3)", "Sorgulama ve Kaynaklı Soru-Cevap (İş Akışı 3)")}</h2>
           <form onSubmit={(e) => void handleQuery(e)} style={{ display: "grid", gap: 10 }}>
             <textarea
               className="input"
               rows={3}
-              placeholder="Ask a question across your workspace knowledge documents..."
+              placeholder={tx("Ask a question across your workspace knowledge documents...", "Çalışma alanı bilgi belgelerinizde bir soru sorun...")}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               required
             />
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button type="submit" className="btn" disabled={busy}>
-                Retrieve Chunks
+                {tx("Retrieve Chunks", "Parçaları Getir")}
               </button>
               {hasPermission("agents:run") && (
                 <button
@@ -214,7 +219,7 @@ export function KnowledgePage() {
                   disabled={busy}
                   onClick={() => void handleGroundedAnswer()}
                 >
-                  Generate Cited Answer (Simulation)
+                  {tx("Generate Cited Answer (Simulation)", "Kaynaklı Yanıt Üret (Simülasyon)")}
                 </button>
               )}
             </div>
@@ -225,26 +230,27 @@ export function KnowledgePage() {
               style={{
                 marginTop: 14,
                 padding: 12,
-                background: "var(--bg-subtle)",
+                background: "var(--nx-surface-elevated)",
+                border: "1px solid var(--nx-outline-subtle)",
                 borderRadius: "var(--radius-sm)",
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
                 <strong>
-                  Status: {answerRes.status} ({answerRes.execution_mode})
+                  {t("common.status")}: {answerRes.status} ({answerRes.execution_mode})
                 </strong>
                 {answerRes.prompt_injection_boundary_triggered && (
-                  <span className="badge badge-warning">Injection Signals Quarantined</span>
+                  <span className="badge badge-warning">{tx("Injection Signals Quarantined", "Enjeksiyon Sinyalleri Karantinaya Alındı")}</span>
                 )}
               </div>
               <p style={{ margin: "6px 0", fontSize: 14 }}>{answerRes.answer}</p>
               {answerRes.citations.length > 0 && (
                 <div style={{ fontSize: 12, marginTop: 8 }}>
-                  <strong>Citations:</strong>
+                  <strong>{tx("Citations:", "Kaynaklar:")}</strong>
                   <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
                     {answerRes.citations.map((c) => (
                       <li key={c.chunk_id}>
-                        {c.document_title} (chunk #{c.chunk_index}, score {c.score}): {c.excerpt}
+                        {c.document_title} ({tx("chunk", "parça")} #{c.chunk_index}, {tx("score", "puan")} {c.score}): {c.excerpt}
                       </li>
                     ))}
                   </ul>
@@ -252,7 +258,7 @@ export function KnowledgePage() {
               )}
               {answerRes.limitations.length > 0 && (
                 <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>
-                  <strong>Limitations:</strong> {answerRes.limitations.join(" ")}
+                  <strong>{tx("Limitations:", "Kısıtlamalar:")}</strong> {answerRes.limitations.join(" ")}
                 </div>
               )}
             </div>
@@ -261,7 +267,10 @@ export function KnowledgePage() {
           {queryRes && (
             <div style={{ marginTop: 12, fontSize: 13 }}>
               <strong>
-                Retrieved {queryRes.total_matches} chunk(s) via {queryRes.vector_store_backend}
+                {tx(
+                  `Retrieved ${queryRes.total_matches} chunk(s) via ${queryRes.vector_store_backend}`,
+                  `${queryRes.vector_store_backend} üzerinden ${queryRes.total_matches} parça getirildi`
+                )}
               </strong>
               {queryRes.matches.map((m) => (
                 <div
@@ -274,10 +283,10 @@ export function KnowledgePage() {
                   }}
                 >
                   <div>
-                    <strong>{m.document_title}</strong> • chunk #{m.chunk_index} • score {m.score}
+                    <strong>{m.document_title}</strong> • {tx("chunk", "parça")} #{m.chunk_index} • {tx("score", "puan")} {m.score}
                     {m.prompt_injection_detected && (
                       <span className="badge badge-warning" style={{ marginLeft: 8 }}>
-                        Prompt-Injection Pattern Flagged
+                        {tx("Prompt-Injection Pattern Flagged", "İstem Enjeksiyonu Örüntüsü İşaretlendi")}
                       </span>
                     )}
                   </div>
@@ -290,51 +299,53 @@ export function KnowledgePage() {
       </div>
 
       <section className="card">
-        <h2 style={{ marginTop: 0, fontSize: 17 }}>Indexed Documents</h2>
+        <h2 style={{ marginTop: 0, fontSize: 17 }}>{tx("Indexed Documents", "İndekslenmiş Belgeler")}</h2>
         {loading ? (
-          <LoadingState label="Loading indexed documents..." />
+          <LoadingState label={tx("Loading indexed documents...", "İndekslenmiş belgeler yükleniyor...")} />
         ) : docs.length === 0 ? (
           <EmptyState
-            title="No documents indexed in this workspace"
-            description="Ingest a policy, SOP, or operational note above to enable cited knowledge answers."
+            title={tx("No documents indexed in this workspace", "Bu çalışma alanında indekslenmiş belge yok")}
+            description={tx("Ingest a policy, SOP, or operational note above to enable cited knowledge answers.", "Kaynaklı bilgi yanıtları için yukarıdan bir politika, SOP veya operasyon notu ekleyin.")}
           />
         ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Title</th>
-                <th>Type</th>
-                <th>Chunks</th>
-                <th>Embedder</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {docs.map((doc) => (
-                <tr key={doc.id}>
-                  <td>{doc.title}</td>
-                  <td>{doc.source_type}</td>
-                  <td>{doc.chunk_count}</td>
-                  <td>{doc.embedding_provider}</td>
-                  <td>
-                    <span className="badge badge-neutral">{doc.status}</span>
-                  </td>
-                  <td>
-                    {hasPermission("rag:delete") && (
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={() => void handleDelete(doc.id)}
-                      >
-                        Delete
-                      </button>
-                    )}
-                  </td>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>{tx("Title", "Başlık")}</th>
+                  <th>{tx("Type", "Tür")}</th>
+                  <th>{tx("Chunks", "Parçalar")}</th>
+                  <th>{tx("Embedder", "Gömücü")}</th>
+                  <th>{t("common.status")}</th>
+                  <th>{t("common.actions")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {docs.map((doc) => (
+                  <tr key={doc.id}>
+                    <td>{doc.title}</td>
+                    <td>{doc.source_type}</td>
+                    <td className="mono">{doc.chunk_count}</td>
+                    <td className="mono">{doc.embedding_provider}</td>
+                    <td>
+                      <span className="badge badge-neutral">{doc.status}</span>
+                    </td>
+                    <td>
+                      {hasPermission("rag:delete") && (
+                        <button
+                          type="button"
+                          className="btn btn-danger"
+                          onClick={() => void handleDelete(doc.id)}
+                        >
+                          {tx("Delete", "Sil")}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </>

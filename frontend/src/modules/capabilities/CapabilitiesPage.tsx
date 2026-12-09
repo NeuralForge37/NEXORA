@@ -7,9 +7,11 @@ import {
   LoadingState,
   ModeBadge,
 } from "../../shared/components/StatusWidgets";
+import { useLocale } from "../../shared/i18n/LocaleContext";
 import type { CapabilityItem } from "../../shared/types/api";
 
 export function CapabilitiesPage() {
+  const { locale, t, tx } = useLocale();
   const [items, setItems] = useState<CapabilityItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -19,10 +21,10 @@ export function CapabilitiesPage() {
     let active = true;
     async function load() {
       try {
-        const res = await apiRequest<CapabilityItem[]>("/capabilities");
+        const res = await apiRequest<CapabilityItem[]>(`/capabilities?lang=${locale}`);
         if (active) setItems(res.data);
       } catch (err) {
-        if (active) setError(err instanceof ApiError ? err.message : "Failed to load capabilities.");
+        if (active) setError(err instanceof ApiError ? err.message : tx("Failed to load capabilities.", "Yetenekler yüklenemedi."));
       } finally {
         if (active) setLoading(false);
       }
@@ -31,7 +33,7 @@ export function CapabilitiesPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [locale, tx]);
 
   function toggleTech(key: string) {
     setShowTechFor((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -41,9 +43,9 @@ export function CapabilitiesPage() {
     <>
       <div className="page-header">
         <div>
-          <h1>Business Capability Catalog</h1>
+          <h1>{t("page.capabilities.title")}</h1>
           <p className="page-subtitle">
-            Operational business capabilities are marked LIVE; Stage 4 AI capabilities run offline in SIMULATION by default (with optional explicit Gemini configuration) and Stage 7 external channels remain clearly marked as planned.
+            {t("page.capabilities.subtitle")}
           </p>
         </div>
       </div>
@@ -51,11 +53,14 @@ export function CapabilitiesPage() {
       <ErrorBanner error={error} onDismiss={() => setError(null)} />
 
       {loading ? (
-        <LoadingState label="Loading business capabilities..." />
+        <LoadingState label={tx("Loading business capabilities...", "İş yetenekleri yükleniyor...")} />
       ) : items.length === 0 ? (
         <EmptyState
-          title="No capabilities available"
-          description="Your organization capability catalog will appear here once initialized."
+          title={tx("No capabilities available", "Kullanılabilir yetenek yok")}
+          description={tx(
+            "Your organization capability catalog will appear here once initialized.",
+            "Kuruluş yetenek kataloğunuz başlatıldığında burada görünecektir."
+          )}
         />
       ) : (
         <div className="grid-cards">
@@ -73,16 +78,16 @@ export function CapabilitiesPage() {
                 <p style={{ color: "var(--text-secondary)", marginTop: 0 }}>{cap.business_problem}</p>
                 {cap.expected_outcome && (
                   <p style={{ fontSize: 13, marginTop: 0 }}>
-                    <strong>Outcome:</strong> {cap.expected_outcome}
+                    <strong>{tx("Outcome:", "Beklenen Sonuç:")}</strong> {cap.expected_outcome}
                   </p>
                 )}
 
                 <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 10 }}>
-                  <strong>Availability:</strong> {cap.stage_target}
+                  <strong>{tx("Availability:", "Kullanılabilirlik:")}</strong> {cap.stage_target}
                 </div>
 
                 <div style={{ marginBottom: 10 }}>
-                  <strong style={{ fontSize: 13 }}>Prerequisites</strong>
+                  <strong style={{ fontSize: 13 }}>{tx("Prerequisites", "Ön Koşullar")}</strong>
                   <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
                     {cap.prerequisites.map((pre) => (
                       <li key={pre.label} style={{ fontSize: 13 }}>
@@ -95,21 +100,23 @@ export function CapabilitiesPage() {
 
                 {cap.limitations && cap.limitations.length > 0 && (
                   <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 12 }}>
-                    <strong>Limitations:</strong> {cap.limitations.join(" ")}
+                    <strong>{tx("Limitations:", "Kısıtlamalar:")}</strong> {cap.limitations.join(" ")}
                   </div>
                 )}
 
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                   {cap.route_path && cap.status === "ACTIVE" && (
                     <Link to={cap.route_path} className="btn btn-primary">
-                      Open Capability
+                      {tx("Open Capability", "Yeteneği Aç")}
                     </Link>
                   )}
                   {cap.works_offline && (
-                    <span className="badge badge-neutral">Works Offline</span>
+                    <span className="badge badge-neutral">{tx("Works Offline", "Çevrimdışı Çalışır")}</span>
                   )}
                   <button type="button" className="btn" onClick={() => toggleTech(cap.key)}>
-                    {techOpen ? "Hide technical details" : "Technical details"}
+                    {techOpen
+                      ? tx("Hide technical details", "Teknik detayları gizle")
+                      : tx("Technical details", "Teknik detaylar")}
                   </button>
                 </div>
 
@@ -118,17 +125,17 @@ export function CapabilitiesPage() {
                     style={{
                       marginTop: 12,
                       padding: 10,
-                      background: "var(--bg-subtle)",
+                      background: "var(--nx-surface-elevated)",
                       borderRadius: "var(--radius-sm)",
                       fontSize: 12,
                     }}
                   >
                     <div>
-                      <strong>Required Permissions:</strong> {cap.required_permissions.join(", ")}
+                      <strong>{tx("Required Permissions:", "Gerekli İzinler:")}</strong> {cap.required_permissions.join(", ")}
                     </div>
                     {cap.configuration_requirements && (
                       <div style={{ marginTop: 4 }}>
-                        <strong>Configuration:</strong> {cap.configuration_requirements.join(", ")}
+                        <strong>{tx("Configuration:", "Yapılandırma:")}</strong> {cap.configuration_requirements.join(", ")}
                       </div>
                     )}
                     {Object.entries(cap.technical_details).map(([group, vals]) => (

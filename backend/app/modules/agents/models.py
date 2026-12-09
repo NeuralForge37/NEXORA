@@ -6,7 +6,16 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import (
+    JSON,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base, TimestampMixin, UUIDPrimaryKeyMixin, utcnow
@@ -167,3 +176,63 @@ class MultiAgentRun(Base, UUIDPrimaryKeyMixin):
         DateTime(timezone=True), default=utcnow, nullable=False
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AgentMemorySession(Base, UUIDPrimaryKeyMixin):
+    """Tenant-scoped persistent conversation memory session for an AI agent."""
+
+    __tablename__ = "agent_memory_sessions"
+    __table_args__ = (
+        UniqueConstraint(
+            "organization_id",
+            "agent_id",
+            "session_key",
+            name="uq_agent_memory_org_agent_session",
+        ),
+        Index("ix_agent_memory_sessions_org_agent", "organization_id", "agent_id"),
+    )
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    workspace_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("workspaces.id", ondelete="SET NULL"), nullable=True
+    )
+    agent_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("ai_agents.id", ondelete="CASCADE"), nullable=False
+    )
+    session_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    actor_user_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    message_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_message_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+
+
+class AgentMemoryMessage(Base, UUIDPrimaryKeyMixin):
+    """Secret-redacted conversation turn belonging to an AgentMemorySession."""
+
+    __tablename__ = "agent_memory_messages"
+    __table_args__ = (
+        Index("ix_agent_memory_msgs_org_session_created", "organization_id", "session_id", "created_at"),
+    )
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    session_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("agent_memory_sessions.id", ondelete="CASCADE"), nullable=False
+    )
+    execution_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("agent_executions.id", ondelete="SET NULL"), nullable=True
+    )
+    role: Mapped[str] = mapped_column(String(24), nullable=False)
+    content_redacted: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )

@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.rate_limit import apply_scoped_rate_limit
 from app.core.rbac import AuthContext, Permission, get_db, require_permission
 from app.core.schemas import build_envelope
 from app.modules.agents.multi_agent import MultiAgentService
@@ -17,6 +18,7 @@ from app.modules.agents.schemas import (
 )
 from app.modules.agents.service import AgentService
 from app.modules.agents.tools import AgentToolExecutor
+from app.modules.beta_controls.service import BetaControlsService
 
 router = APIRouter(prefix="/agents", tags=["AI Agent Engine"])
 
@@ -109,19 +111,30 @@ async def list_multi_agent_runs(
     )
 
 
-@router.post("/multi-run", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/multi-run",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(apply_scoped_rate_limit("agent_multi_run", scope="expensive"))],
+)
 async def run_multi_agent(
     request: Request,
     payload: MultiAgentRunRequest,
     ctx: Annotated[AuthContext, Depends(require_permission(Permission.AGENTS_RUN))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    result = await MultiAgentService.run_multi_agent(
+    async with BetaControlsService.guard_execution(
         db,
         ctx=ctx,
-        payload=payload,
         settings=request.app.state.settings,
-    )
+        metric_key="agent_runs",
+    ):
+        result = await MultiAgentService.run_multi_agent(
+            db,
+            ctx=ctx,
+            payload=payload,
+            settings=request.app.state.settings,
+            vault_cipher=request.app.state.vault_cipher,
+        )
     return build_envelope(
         result.model_dump(mode="json"),
         request_id=ctx.request_id,
@@ -148,7 +161,11 @@ async def get_agent(
     )
 
 
-@router.post("/{agent_id}/run", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{agent_id}/run",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(apply_scoped_rate_limit("agent_run", scope="expensive"))],
+)
 async def run_agent(
     request: Request,
     agent_id: str,
@@ -156,15 +173,62 @@ async def run_agent(
     ctx: Annotated[AuthContext, Depends(require_permission(Permission.AGENTS_RUN))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    result = await AgentService.run_agent(
+    async with BetaControlsService.guard_execution(
         db,
         ctx=ctx,
-        agent_id=agent_id,
-        payload=payload,
         settings=request.app.state.settings,
-    )
+        metric_key="agent_runs",
+    ):
+        result = await AgentService.run_agent(
+            db,
+            ctx=ctx,
+            agent_id=agent_id,
+            payload=payload,
+            settings=request.app.state.settings,
+            vault_cipher=request.app.state.vault_cipher,
+        )
     return build_envelope(
         result.model_dump(mode="json"),
         request_id=ctx.request_id,
         execution_mode=result.execution_mode,
+    )
+
+
+@router.get("/{agent_id}/sessions")
+async def list_agent_memory_sessions(
+    request: Request,
+    agent_id: str,
+    ctx: Annotated[AuthContext, Depends(require_permission(Permission.AGENTS_READ))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+):
+    sessions = await AgentService.list_memory_sessions(
+        db, organization_id=ctx.organization_id, agent_id=agent_id, limit=limit
+    )
+    return build_envelope(
+        sessions,
+        request_id=ctx.request_id,
+        execution_mode=request.app.state.settings.default_execution_mode,
+    )
+
+
+@router.delete("/{agent_id}/sessions/{session_key}")
+async def clear_agent_memory_session(
+    request: Request,
+    agent_id: str,
+    session_key: str,
+    ctx: Annotated[AuthContext, Depends(require_permission(Permission.AGENTS_MANAGE))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    res = await AgentService.clear_memory_session(
+        db,
+        ctx=ctx,
+        agent_id=agent_id,
+        session_key=session_key,
+        execution_mode=request.app.state.settings.default_execution_mode,
+    )
+    return build_envelope(
+        res,
+        request_id=ctx.request_id,
+        execution_mode=request.app.state.settings.default_execution_mode,
     )

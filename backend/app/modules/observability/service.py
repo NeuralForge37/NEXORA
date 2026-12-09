@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+import hashlib
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -12,7 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import new_uuid, utcnow
 from app.core.exceptions import ConflictError
 from app.core.rbac import AuthContext
-from app.modules.agents.models import AgentExecution
+from app.modules.agents.models import (
+    AgentExecution,
+    AgentExecutionStep,
+    ExecutionStatus,
+)
 from app.modules.audit.models import AuditOutcome
 from app.modules.audit.service import AuditService
 from app.modules.integrations.models import APIConnector, WebhookDelivery
@@ -463,4 +468,191 @@ class ObservabilityService:
                 "ESTIMATED": "Computed from measured tokens multiplied by configured pricing table.",
                 "UNAVAILABLE": "Insufficient samples or missing pricing/provider data; never fabricated.",
             },
+        }
+
+    @staticmethod
+    async def export_otel_traces(
+        db: AsyncSession,
+        *,
+        organization_id: str,
+        service_version: str,
+        window_hours: int = 24,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """Export tenant-scoped Agent & Workflow executions in OpenTelemetry OTLP/JSON format.
+
+        Adheres to OTel GenAI semantic conventions (`gen_ai.system`, `gen_ai.request.model`,
+        `gen_ai.usage.*`) and strictly excludes raw private prompts, documents, and secrets.
+        """
+        cutoff = utcnow() - timedelta(hours=window_hours)
+
+        def _hex_id(seed: str, length: int) -> str:
+            return hashlib.sha256(seed.encode("utf-8")).hexdigest()[:length]
+
+        def _to_unix_ns(dt: datetime | None, fallback_ns: int) -> str:
+            if dt is None:
+                return str(fallback_ns)
+            aware = dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
+            return str(int(aware.timestamp() * 1_000_000_000))
+
+        def _attr(key: str, value: Any) -> dict[str, Any]:
+            if isinstance(value, bool):
+                return {"key": key, "value": {"boolValue": value}}
+            if isinstance(value, int):
+                return {"key": key, "value": {"intValue": str(value)}}
+            return {"key": key, "value": {"stringValue": str(value)}}
+
+        spans: list[dict[str, Any]] = []
+
+        agent_execs = list(
+            (
+                await db.scalars(
+                    select(AgentExecution)
+                    .where(
+                        AgentExecution.organization_id == organization_id,
+                        AgentExecution.created_at >= cutoff,
+                    )
+                    .order_by(AgentExecution.created_at.desc())
+                    .limit(limit)
+                )
+            ).all()
+        )
+        for ex in agent_execs:
+            trace_id = _hex_id(f"trace:{ex.request_id}:{ex.id}", 32)
+            root_span_id = _hex_id(f"agent_exec:{ex.id}", 16)
+            start_ns = int(
+                (ex.created_at.replace(tzinfo=UTC) if ex.created_at.tzinfo is None else ex.created_at)
+                .timestamp()
+                * 1_000_000_000
+            )
+            end_ns = start_ns + max(1, int(ex.duration_ms or 1)) * 1_000_000
+            attrs = [
+                _attr("gen_ai.system", ex.provider),
+                _attr("gen_ai.request.model", ex.model_name),
+                _attr("nexora.execution_mode", ex.execution_mode),
+                _attr("nexora.agent.id", ex.agent_id),
+                _attr("nexora.agent.rounds_used", ex.rounds_used),
+                _attr("nexora.agent.tool_calls_used", ex.tool_calls_used),
+                _attr("nexora.status", ex.status),
+            ]
+            if ex.input_tokens is not None:
+                attrs.append(_attr("gen_ai.usage.input_tokens", int(ex.input_tokens)))
+            if ex.output_tokens is not None:
+                attrs.append(_attr("gen_ai.usage.output_tokens", int(ex.output_tokens)))
+            spans.append(
+                {
+                    "traceId": trace_id,
+                    "spanId": root_span_id,
+                    "name": f"agent.execute.{ex.provider}",
+                    "kind": 1,
+                    "startTimeUnixNano": str(start_ns),
+                    "endTimeUnixNano": _to_unix_ns(ex.completed_at, end_ns),
+                    "attributes": attrs,
+                    "status": {
+                        "code": 1 if ex.status == ExecutionStatus.COMPLETED.value else 2,
+                        "message": "" if ex.status == ExecutionStatus.COMPLETED.value else str(ex.status),
+                    },
+                }
+            )
+            child_steps = list(
+                (
+                    await db.scalars(
+                        select(AgentExecutionStep)
+                        .where(
+                            AgentExecutionStep.organization_id == organization_id,
+                            AgentExecutionStep.execution_id == ex.id,
+                        )
+                        .order_by(AgentExecutionStep.step_index.asc())
+                    )
+                ).all()
+            )
+            for st in child_steps:
+                st_ns = _to_unix_ns(st.created_at, start_ns)
+                st_attrs = [
+                    _attr("nexora.step.index", st.step_index),
+                    _attr("nexora.step.type", st.step_type),
+                    _attr("nexora.status", st.status),
+                ]
+                if st.tool_name:
+                    st_attrs.append(_attr("nexora.tool.name", st.tool_name))
+                spans.append(
+                    {
+                        "traceId": trace_id,
+                        "spanId": _hex_id(f"agent_step:{st.id}", 16),
+                        "parentSpanId": root_span_id,
+                        "name": f"agent.step.{st.step_type.lower()}",
+                        "kind": 1,
+                        "startTimeUnixNano": st_ns,
+                        "endTimeUnixNano": st_ns,
+                        "attributes": st_attrs,
+                        "status": {"code": 1 if st.status in ("OK", "COMPLETED", "SUCCEEDED") else 2},
+                    }
+                )
+
+        wf_runs = list(
+            (
+                await db.scalars(
+                    select(AutomationWorkflowRun)
+                    .where(
+                        AutomationWorkflowRun.organization_id == organization_id,
+                        AutomationWorkflowRun.created_at >= cutoff,
+                    )
+                    .order_by(AutomationWorkflowRun.created_at.desc())
+                    .limit(limit)
+                )
+            ).all()
+        )
+        for wr in wf_runs:
+            trace_id = _hex_id(f"wf_trace:{wr.correlation_id}:{wr.id}", 32)
+            wf_span_id = _hex_id(f"wf_run:{wr.id}", 16)
+            start_ns = int(
+                (wr.started_at.replace(tzinfo=UTC) if wr.started_at.tzinfo is None else wr.started_at)
+                .timestamp()
+                * 1_000_000_000
+            )
+            spans.append(
+                {
+                    "traceId": trace_id,
+                    "spanId": wf_span_id,
+                    "name": f"workflow.execute.v{wr.version_number}",
+                    "kind": 1,
+                    "startTimeUnixNano": str(start_ns),
+                    "endTimeUnixNano": _to_unix_ns(wr.completed_at, start_ns + 1_000_000),
+                    "attributes": [
+                        _attr("nexora.workflow.id", wr.workflow_id),
+                        _attr("nexora.workflow.version", wr.version_number),
+                        _attr("nexora.workflow.trigger", wr.trigger_type),
+                        _attr("nexora.workflow.retry_count", wr.retry_count),
+                        _attr("nexora.execution_mode", wr.environment_mode),
+                        _attr("nexora.status", wr.status),
+                    ],
+                    "status": {
+                        "code": 1 if wr.status == "SUCCEEDED" else 2,
+                        "message": "" if wr.status == "SUCCEEDED" else str(wr.status),
+                    },
+                }
+            )
+
+        return {
+            "otlp_format": "opentelemetry.proto.trace.v1.TracesData",
+            "window_hours": window_hours,
+            "span_count": len(spans),
+            "privacy_note": "Raw user prompts, private documents, and API secrets are excluded from OTLP trace exports.",
+            "resourceSpans": [
+                {
+                    "resource": {
+                        "attributes": [
+                            _attr("service.name", "nexora"),
+                            _attr("service.version", service_version),
+                            _attr("nexora.organization_id", organization_id),
+                        ]
+                    },
+                    "scopeSpans": [
+                        {
+                            "scope": {"name": "nexora.observability.genai", "version": service_version},
+                            "spans": spans,
+                        }
+                    ],
+                }
+            ],
         }

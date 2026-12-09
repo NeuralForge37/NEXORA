@@ -1,26 +1,358 @@
-:root {
-  --bg-page: #f4f6f9;
-  --bg-surface: #ffffff;
-  --bg-subtle: #eef2f7;
-  --bg-sidebar: #0f172a;
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
-  --text-inverse: #f8fafc;
-  --border-default: #dbe3ee;
-  --accent-primary: #2563eb;
-  --accent-primary-hover: #1d4ed8;
-  --accent-soft: #eff6ff;
-  --success-bg: #ecfdf5;
-  --success-text: #065f46;
-  --warning-bg: #fffbeb;
-  --warning-text: #92400e;
-  --danger-bg: #fef2f2;
-  --danger-text: #991b1b;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
-  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+/* ==========================================================================
+   NEXORA — 5-Theme Enterprise Design System (Grounded in Google Stitch OS)
+   Themes: premium-dark (default), neon-future, light-professional,
+           graphite-executive, aurora
+   ========================================================================== */
+
+:root,
+[data-theme="premium-dark"] {
+  --nx-canvas: #090b10;
+  --nx-surface: #11141c;
+  --nx-surface-card: #161a24;
+  --nx-surface-elevated: #1d2230;
+  --nx-surface-hover: #242a3b;
+  --nx-topbar-bg: rgba(17, 20, 28, 0.88);
+  --nx-input-bg: #0f121a;
+  --nx-dot-color: rgba(148, 163, 184, 0.16);
+
+  --nx-primary: #6366f1;
+  --nx-primary-hover: #4f46e5;
+  --nx-primary-bright: #818cf8;
+  --nx-primary-soft: rgba(99, 102, 241, 0.14);
+  --nx-primary-border: rgba(99, 102, 241, 0.42);
+  --nx-ultraviolet: #7c3aed;
+  --nx-on-primary: #ffffff;
+
+  --nx-on-surface: #f1f5f9;
+  --nx-on-surface-muted: #a3b1c6;
+  --nx-on-surface-subtle: #74839b;
+
+  --nx-outline-subtle: #262d3d;
+  --nx-outline-strong: #374157;
+
+  /* Honest Semantic Status Tokens */
+  --nx-live: #4ade80;
+  --nx-live-bg: rgba(74, 222, 128, 0.12);
+  --nx-live-border: rgba(74, 222, 128, 0.34);
+
+  --nx-tested: #818cf8;
+  --nx-tested-bg: rgba(129, 140, 248, 0.14);
+  --nx-tested-border: rgba(129, 140, 248, 0.36);
+
+  --nx-sandbox: #38bdf8;
+  --nx-sandbox-bg: rgba(56, 189, 248, 0.12);
+  --nx-sandbox-border: rgba(56, 189, 248, 0.35);
+
+  --nx-simulation: #fbbf24;
+  --nx-simulation-bg: rgba(251, 191, 36, 0.12);
+  --nx-simulation-border: rgba(251, 191, 36, 0.34);
+
+  --nx-not-connected: #94a3b8;
+  --nx-not-connected-bg: rgba(148, 163, 184, 0.12);
+  --nx-not-connected-border: rgba(148, 163, 184, 0.32);
+
+  --nx-critical: #fb7185;
+  --nx-critical-bg: rgba(251, 113, 133, 0.14);
+  --nx-critical-border: rgba(251, 113, 133, 0.38);
+
+  --nx-aurora-a: rgba(99, 102, 241, 0.08);
+  --nx-aurora-b: rgba(124, 58, 237, 0.05);
+  --nx-glow-primary: 0 0 0 1px rgba(99, 102, 241, 0.35), 0 8px 24px rgba(15, 23, 42, 0.45);
+  --nx-shadow-card: 0 8px 24px rgba(0, 0, 0, 0.28);
+
+  --nx-chat-user-bg: rgba(99, 102, 241, 0.16);
+  --nx-chat-user-border: rgba(99, 102, 241, 0.38);
+  --nx-chat-ai-bg: #1d2230;
+  --nx-chat-ai-border: #2b3346;
+
+  --nx-chart-text: #f1f5f9;
+  --nx-chart-muted: #94a3b8;
+
+  /* Typography & Radii */
+  --font-display: "Space Grotesk", "Inter", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, monospace;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --transition-fast: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Backward-Compatible Legacy Token Aliases */
+  --bg-page: var(--nx-canvas);
+  --bg-surface: var(--nx-surface-card);
+  --bg-subtle: var(--nx-surface-elevated);
+  --bg-sidebar: var(--nx-surface);
+  --text-primary: var(--nx-on-surface);
+  --text-secondary: var(--nx-on-surface-muted);
+  --text-muted: var(--nx-on-surface-subtle);
+  --border-default: var(--nx-outline-subtle);
+  --border: var(--nx-outline-subtle);
+  --accent: var(--nx-primary);
+  --accent-hover: var(--nx-primary-hover);
+  --accent-soft: var(--nx-primary-soft);
+  --success: var(--nx-live);
+  --success-bg: var(--nx-live-bg);
+  --warning: var(--nx-simulation);
+  --warning-bg: var(--nx-simulation-bg);
+  --danger: var(--nx-critical);
+  --danger-bg: var(--nx-critical-bg);
+  --shadow-sm: var(--nx-shadow-card);
+}
+
+/* Theme 2: Neon Future (Google Stitch Signature Ultraviolet Neon) */
+[data-theme="neon-future"] {
+  --nx-canvas: #07080d;
+  --nx-surface: #0e101a;
+  --nx-surface-card: #151828;
+  --nx-surface-elevated: #191b25;
+  --nx-surface-hover: #212539;
+  --nx-topbar-bg: rgba(14, 16, 26, 0.86);
+  --nx-input-bg: #111320;
+  --nx-dot-color: rgba(139, 92, 246, 0.22);
+
+  --nx-primary: #8b5cf6;
+  --nx-primary-hover: #7c3aed;
+  --nx-primary-bright: #a78bfa;
+  --nx-primary-soft: rgba(139, 92, 246, 0.16);
+  --nx-primary-border: rgba(139, 92, 246, 0.45);
+  --nx-ultraviolet: #a855f7;
+  --nx-on-primary: #ffffff;
+
+  --nx-on-surface: #f0efff;
+  --nx-on-surface-muted: #b8b5d0;
+  --nx-on-surface-subtle: #8b88a8;
+
+  --nx-outline-subtle: #2e303b;
+  --nx-outline-strong: #43465a;
+
+  --nx-live: #a3e635;
+  --nx-live-bg: rgba(163, 230, 53, 0.12);
+  --nx-live-border: rgba(163, 230, 53, 0.36);
+
+  --nx-tested: #c084fc;
+  --nx-tested-bg: rgba(192, 132, 252, 0.14);
+  --nx-tested-border: rgba(192, 132, 252, 0.38);
+
+  --nx-sandbox: #38bdf8;
+  --nx-sandbox-bg: rgba(56, 189, 248, 0.13);
+  --nx-sandbox-border: rgba(56, 189, 248, 0.36);
+
+  --nx-simulation: #f59e0b;
+  --nx-simulation-bg: rgba(245, 158, 11, 0.13);
+  --nx-simulation-border: rgba(245, 158, 11, 0.36);
+
+  --nx-not-connected: #9ca3af;
+  --nx-not-connected-bg: rgba(156, 163, 175, 0.12);
+  --nx-not-connected-border: rgba(156, 163, 175, 0.32);
+
+  --nx-critical: #ec4899;
+  --nx-critical-bg: rgba(236, 72, 153, 0.15);
+  --nx-critical-border: rgba(236, 72, 153, 0.42);
+
+  --nx-aurora-a: rgba(139, 92, 246, 0.14);
+  --nx-aurora-b: rgba(168, 85, 247, 0.08);
+  --nx-glow-primary: 0 0 22px rgba(139, 92, 246, 0.25), 0 0 0 1px rgba(139, 92, 246, 0.42);
+  --nx-shadow-card: 0 10px 28px rgba(0, 0, 0, 0.38);
+
+  --nx-chat-user-bg: rgba(139, 92, 246, 0.18);
+  --nx-chat-user-border: rgba(139, 92, 246, 0.42);
+  --nx-chat-ai-bg: #191b25;
+  --nx-chat-ai-border: #2e303b;
+
+  --nx-chart-text: #f0efff;
+  --nx-chart-muted: #b8b5d0;
+}
+
+/* Theme 3: Light Professional (Clean Daylight Enterprise) */
+[data-theme="light-professional"] {
+  --nx-canvas: #f5f7fb;
+  --nx-surface: #ffffff;
+  --nx-surface-card: #ffffff;
+  --nx-surface-elevated: #f1f5f9;
+  --nx-surface-hover: #e2e8f0;
+  --nx-topbar-bg: rgba(255, 255, 255, 0.92);
+  --nx-input-bg: #ffffff;
+  --nx-dot-color: rgba(100, 116, 139, 0.22);
+
+  --nx-primary: #4f46e5;
+  --nx-primary-hover: #4338ca;
+  --nx-primary-bright: #4338ca;
+  --nx-primary-soft: rgba(79, 70, 229, 0.10);
+  --nx-primary-border: rgba(79, 70, 229, 0.32);
+  --nx-ultraviolet: #6366f1;
+  --nx-on-primary: #ffffff;
+
+  --nx-on-surface: #0f172a;
+  --nx-on-surface-muted: #475569;
+  --nx-on-surface-subtle: #64748b;
+
+  --nx-outline-subtle: #e2e8f0;
+  --nx-outline-strong: #cbd5e1;
+
+  --nx-live: #15803d;
+  --nx-live-bg: #dcfce7;
+  --nx-live-border: #86efac;
+
+  --nx-tested: #4338ca;
+  --nx-tested-bg: #e0e7ff;
+  --nx-tested-border: #a5b4fc;
+
+  --nx-sandbox: #0369a1;
+  --nx-sandbox-bg: #e0f2fe;
+  --nx-sandbox-border: #7dd3fc;
+
+  --nx-simulation: #b45309;
+  --nx-simulation-bg: #fef3c7;
+  --nx-simulation-border: #fcd34d;
+
+  --nx-not-connected: #475569;
+  --nx-not-connected-bg: #f1f5f9;
+  --nx-not-connected-border: #cbd5e1;
+
+  --nx-critical: #be123c;
+  --nx-critical-bg: #ffe4e6;
+  --nx-critical-border: #fda4af;
+
+  --nx-aurora-a: rgba(79, 70, 229, 0.04);
+  --nx-aurora-b: rgba(14, 165, 233, 0.03);
+  --nx-glow-primary: 0 2px 10px rgba(79, 70, 229, 0.22);
+  --nx-shadow-card: 0 2px 10px rgba(15, 23, 42, 0.06);
+
+  --nx-chat-user-bg: #eef2ff;
+  --nx-chat-user-border: #c7d2fe;
+  --nx-chat-ai-bg: #f8fafc;
+  --nx-chat-ai-border: #e2e8f0;
+
+  --nx-chart-text: #0f172a;
+  --nx-chart-muted: #475569;
+}
+
+/* Theme 4: Graphite Executive (Architectural Monochrome + Champagne Gold) */
+[data-theme="graphite-executive"] {
+  --nx-canvas: #111215;
+  --nx-surface: #181a1e;
+  --nx-surface-card: #1f2228;
+  --nx-surface-elevated: #272b33;
+  --nx-surface-hover: #303540;
+  --nx-topbar-bg: rgba(24, 26, 30, 0.90);
+  --nx-input-bg: #16181d;
+  --nx-dot-color: rgba(201, 168, 106, 0.16);
+
+  --nx-primary: #c9a86a;
+  --nx-primary-hover: #b89555;
+  --nx-primary-bright: #e3c894;
+  --nx-primary-soft: rgba(201, 168, 106, 0.14);
+  --nx-primary-border: rgba(201, 168, 106, 0.42);
+  --nx-ultraviolet: #a88b54;
+  --nx-on-primary: #111215;
+
+  --nx-on-surface: #f4f4f6;
+  --nx-on-surface-muted: #a9aeb9;
+  --nx-on-surface-subtle: #7c828f;
+
+  --nx-outline-subtle: #313640;
+  --nx-outline-strong: #464d5b;
+
+  --nx-live: #6ee7b7;
+  --nx-live-bg: rgba(110, 231, 183, 0.11);
+  --nx-live-border: rgba(110, 231, 183, 0.34);
+
+  --nx-tested: #e3c894;
+  --nx-tested-bg: rgba(227, 200, 148, 0.13);
+  --nx-tested-border: rgba(227, 200, 148, 0.36);
+
+  --nx-sandbox: #93c5fd;
+  --nx-sandbox-bg: rgba(147, 197, 253, 0.12);
+  --nx-sandbox-border: rgba(147, 197, 253, 0.34);
+
+  --nx-simulation: #fbbf24;
+  --nx-simulation-bg: rgba(251, 191, 36, 0.12);
+  --nx-simulation-border: rgba(251, 191, 36, 0.34);
+
+  --nx-not-connected: #9ca3af;
+  --nx-not-connected-bg: rgba(156, 163, 175, 0.12);
+  --nx-not-connected-border: rgba(156, 163, 175, 0.30);
+
+  --nx-critical: #fca5a5;
+  --nx-critical-bg: rgba(248, 113, 113, 0.14);
+  --nx-critical-border: rgba(248, 113, 113, 0.38);
+
+  --nx-aurora-a: rgba(201, 168, 106, 0.08);
+  --nx-aurora-b: rgba(148, 163, 184, 0.05);
+  --nx-glow-primary: 0 6px 20px rgba(0, 0, 0, 0.42);
+  --nx-shadow-card: 0 8px 24px rgba(0, 0, 0, 0.34);
+
+  --nx-chat-user-bg: rgba(201, 168, 106, 0.14);
+  --nx-chat-user-border: rgba(201, 168, 106, 0.38);
+  --nx-chat-ai-bg: #272b33;
+  --nx-chat-ai-border: #363c48;
+
+  --nx-chart-text: #f4f4f6;
+  --nx-chart-muted: #a9aeb9;
+}
+
+/* Theme 5: Aurora (Deep Nordic Teal & Atmospheric Cyan Depth) */
+[data-theme="aurora"] {
+  --nx-canvas: #061015;
+  --nx-surface: #0b1921;
+  --nx-surface-card: #10232e;
+  --nx-surface-elevated: #16303f;
+  --nx-surface-hover: #1c3c4f;
+  --nx-topbar-bg: rgba(11, 25, 33, 0.88);
+  --nx-input-bg: #0a171f;
+  --nx-dot-color: rgba(45, 212, 191, 0.18);
+
+  --nx-primary: #14b8a6;
+  --nx-primary-hover: #0d9488;
+  --nx-primary-bright: #2dd4bf;
+  --nx-primary-soft: rgba(20, 184, 166, 0.15);
+  --nx-primary-border: rgba(45, 212, 191, 0.42);
+  --nx-ultraviolet: #38bdf8;
+  --nx-on-primary: #041316;
+
+  --nx-on-surface: #ecfeff;
+  --nx-on-surface-muted: #9bc5d2;
+  --nx-on-surface-subtle: #6997a7;
+
+  --nx-outline-subtle: #1e3d4f;
+  --nx-outline-strong: #2d556b;
+
+  --nx-live: #4ade80;
+  --nx-live-bg: rgba(74, 222, 128, 0.13);
+  --nx-live-border: rgba(74, 222, 128, 0.36);
+
+  --nx-tested: #38bdf8;
+  --nx-tested-bg: rgba(56, 189, 248, 0.14);
+  --nx-tested-border: rgba(56, 189, 248, 0.36);
+
+  --nx-sandbox: #2dd4bf;
+  --nx-sandbox-bg: rgba(45, 212, 191, 0.13);
+  --nx-sandbox-border: rgba(45, 212, 191, 0.36);
+
+  --nx-simulation: #fbbf24;
+  --nx-simulation-bg: rgba(251, 191, 36, 0.13);
+  --nx-simulation-border: rgba(251, 191, 36, 0.36);
+
+  --nx-not-connected: #94b3bf;
+  --nx-not-connected-bg: rgba(148, 179, 191, 0.12);
+  --nx-not-connected-border: rgba(148, 179, 191, 0.30);
+
+  --nx-critical: #fb7185;
+  --nx-critical-bg: rgba(251, 113, 133, 0.14);
+  --nx-critical-border: rgba(251, 113, 133, 0.38);
+
+  --nx-aurora-a: rgba(20, 184, 166, 0.14);
+  --nx-aurora-b: rgba(56, 189, 248, 0.10);
+  --nx-glow-primary: 0 0 20px rgba(20, 184, 166, 0.22);
+  --nx-shadow-card: 0 10px 28px rgba(0, 0, 0, 0.36);
+
+  --nx-chat-user-bg: rgba(20, 184, 166, 0.16);
+  --nx-chat-user-border: rgba(45, 212, 191, 0.40);
+  --nx-chat-ai-bg: #16303f;
+  --nx-chat-ai-border: #23475c;
+
+  --nx-chart-text: #ecfeff;
+  --nx-chart-muted: #9bc5d2;
 }

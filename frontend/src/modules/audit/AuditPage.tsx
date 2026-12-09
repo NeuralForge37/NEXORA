@@ -7,10 +7,12 @@ import {
   LoadingState,
   ModeBadge,
 } from "../../shared/components/StatusWidgets";
+import { useLocale } from "../../shared/i18n/LocaleContext";
 import type { AuditLogEntry, AuditVerifyResult } from "../../shared/types/api";
 
 export function AuditPage() {
   const { hasPermission } = useAuth();
+  const { t, tx } = useLocale();
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [verifying, setVerifying] = useState(false);
@@ -23,11 +25,11 @@ export function AuditPage() {
       const res = await apiRequest<AuditLogEntry[]>("/audit/logs?page_size=50");
       setLogs(res.data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load audit logs.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to load audit logs.", "Denetim kayıtları yüklenemedi."));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [tx]);
 
   useEffect(() => {
     void loadLogs();
@@ -40,7 +42,7 @@ export function AuditPage() {
       const res = await apiRequest<AuditVerifyResult>("/audit/verify-chain");
       setVerifyResult(res.data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Chain verification failed.");
+      setError(err instanceof ApiError ? err.message : tx("Chain verification failed.", "Zincir doğrulaması başarısız oldu."));
     } finally {
       setVerifying(false);
     }
@@ -50,9 +52,9 @@ export function AuditPage() {
     <>
       <div className="page-header">
         <div>
-          <h1>Audit Trail</h1>
+          <h1>{t("page.audit.title")}</h1>
           <p className="page-subtitle">
-            Append-only, secret-redacted, SHA-256 hash-chained security and operational log.
+            {t("page.audit.subtitle")}
           </p>
         </div>
         {hasPermission("audit:verify") && (
@@ -62,7 +64,7 @@ export function AuditPage() {
             disabled={verifying}
             onClick={() => void handleVerifyChain()}
           >
-            {verifying ? "Verifying..." : "Verify Hash Chain"}
+            {verifying ? t("audit.verifying") : t("audit.verifyChain")}
           </button>
         )}
       </div>
@@ -76,16 +78,22 @@ export function AuditPage() {
         >
           <span>
             {verifyResult.valid
-              ? `Hash chain intact: ${verifyResult.checked_count} records verified (latest sequence #${verifyResult.latest_sequence}).`
-              : `Chain integrity failure at sequence #${verifyResult.broken_at_sequence}: ${verifyResult.reason}`}
+              ? tx(
+                  `Hash chain intact: ${verifyResult.checked_count} records verified (latest sequence #${verifyResult.latest_sequence}).`,
+                  `Özet zinciri sağlam: ${verifyResult.checked_count} kayıt doğrulandı (son sıra #${verifyResult.latest_sequence}).`
+                )
+              : tx(
+                  `Chain integrity failure at sequence #${verifyResult.broken_at_sequence}: ${verifyResult.reason}`,
+                  `Sıra #${verifyResult.broken_at_sequence} noktasında zincir bütünlüğü hatası: ${verifyResult.reason}`
+                )}
           </span>
         </div>
       )}
 
       {loading ? (
-        <LoadingState label="Loading audit trail..." />
+        <LoadingState />
       ) : logs.length === 0 ? (
-        <EmptyState title="No audit events" description="Security and workspace events will appear here." />
+        <EmptyState title={t("audit.noEventsTitle")} description={t("audit.noEventsDesc")} />
       ) : (
         <section className="card">
           <div className="table-wrap">
@@ -93,13 +101,13 @@ export function AuditPage() {
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>Time</th>
-                  <th>Actor</th>
-                  <th>Action</th>
-                  <th>Resource</th>
-                  <th>Outcome</th>
-                  <th>Mode</th>
-                  <th>Hash (prefix)</th>
+                  <th>{t("common.time")}</th>
+                  <th>{tx("Actor", "Aktör")}</th>
+                  <th>{tx("Action", "İşlem")}</th>
+                  <th>{tx("Resource", "Kaynak")}</th>
+                  <th>{tx("Outcome", "Sonuç")}</th>
+                  <th>{t("common.mode")}</th>
+                  <th>{tx("Hash (prefix)", "Özet (önek)")}</th>
                 </tr>
               </thead>
               <tbody>

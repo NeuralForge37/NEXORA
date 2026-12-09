@@ -7,9 +7,11 @@ import {
   LoadingState,
   SuccessBanner,
 } from "../../shared/components/StatusWidgets";
+import { useLocale } from "../../shared/i18n/LocaleContext";
 import type { Workspace, WorkspaceActivity } from "../../shared/types/api";
 
 export function WorkspacesPage() {
+  const { t, tx } = useLocale();
   const {
     workspaces,
     activeWorkspace,
@@ -92,9 +94,9 @@ export function WorkspacesPage() {
     <>
       <div className="page-header">
         <div>
-          <h1>Workspaces</h1>
+          <h1>{t("page.workspaces.title")}</h1>
           <p className="page-subtitle">
-            Organize teams, agents, workflows, and credentials inside isolated workspaces.
+            {t("page.workspaces.subtitle")}
           </p>
         </div>
       </div>
@@ -103,11 +105,11 @@ export function WorkspacesPage() {
       <SuccessBanner message={success} />
 
       {hasPermission("workspaces:write") && (
-        <section className="card" aria-label="Create workspace">
-          <h2 style={{ marginTop: 0, fontSize: 16 }}>Create New Workspace</h2>
+        <section className="card" aria-label={tx("Create workspace", "Çalışma alanı oluştur")}>
+          <h2 style={{ marginTop: 0, fontSize: 16 }}>{tx("Create New Workspace", "Yeni Çalışma Alanı Oluştur")}</h2>
           <form className="form-grid" onSubmit={(e) => void handleCreate(e)}>
             <div className="field">
-              <label htmlFor="ws-name">Workspace Name</label>
+              <label htmlFor="ws-name">{tx("Workspace Name", "Çalışma Alanı Adı")}</label>
               <input
                 id="ws-name"
                 className="input"
@@ -115,18 +117,18 @@ export function WorkspacesPage() {
                 minLength={2}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Customer Support Operations"
+                placeholder={tx("Customer Support Operations", "Müşteri Destek Operasyonları")}
               />
             </div>
 
             <div className="field">
-              <label htmlFor="ws-desc">Purpose / Description</label>
+              <label htmlFor="ws-desc">{tx("Purpose / Description", "Amaç / Açıklama")}</label>
               <input
                 id="ws-desc"
                 className="input"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Hosts AI triage agents and approved workflows"
+                placeholder={tx("Hosts AI triage agents and approved workflows", "AI triyaj ajanlarını ve onaylı iş akışlarını barındırır")}
               />
             </div>
 
@@ -136,12 +138,12 @@ export function WorkspacesPage() {
                 checked={approvalRequired}
                 onChange={(e) => setApprovalRequired(e.target.checked)}
               />
-              <span>Require human approval by default for outbound actions</span>
+              <span>{tx("Require human approval by default for outbound actions", "Giden işlemler için varsayılan olarak insan onayı zorunlu")}</span>
             </label>
 
             <div>
               <button type="submit" className="btn btn-primary" disabled={submitting}>
-                {submitting ? "Creating..." : "Create Workspace"}
+                {submitting ? tx("Creating...", "Oluşturuluyor...") : tx("Create Workspace", "Çalışma Alanı Oluştur")}
               </button>
             </div>
           </form>
@@ -150,8 +152,8 @@ export function WorkspacesPage() {
 
       {workspaces.length === 0 ? (
         <EmptyState
-          title="No workspaces yet"
-          description="Create your first operational workspace to organize team automations."
+          title={tx("No workspaces yet", "Henüz çalışma alanı yok")}
+          description={tx("Create your first operational workspace to organize team automations.", "Ekip otomasyonlarını düzenlemek için ilk operasyonel çalışma alanınızı oluşturun.")}
         />
       ) : (
         <div className="grid-cards">
@@ -169,7 +171,7 @@ export function WorkspacesPage() {
                   slug: {ws.slug}
                 </div>
                 <p style={{ color: "var(--text-secondary)" }}>
-                  {ws.description || "No description provided."}
+                  {ws.description || tx("No description provided.", "Açıklama girilmemiş.")}
                 </p>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button
@@ -177,11 +179,11 @@ export function WorkspacesPage() {
                     className={`btn ${isSelected ? "btn-primary" : ""}`}
                     onClick={() => selectWorkspace(ws.id)}
                   >
-                    {isSelected ? "Active Workspace" : "Select Workspace"}
+                    {isSelected ? tx("Active Workspace", "Aktif Çalışma Alanı") : tx("Select Workspace", "Çalışma Alanını Seç")}
                   </button>
                   {hasPermission("workspaces:write") && (
                     <button type="button" className="btn" onClick={() => void handleToggleStatus(ws)}>
-                      {ws.status === "ACTIVE" ? "Archive" : "Activate"}
+                      {ws.status === "ACTIVE" ? tx("Archive", "Arşivle") : tx("Activate", "Etkinleştir")}
                     </button>
                   )}
                 </div>
@@ -192,22 +194,22 @@ export function WorkspacesPage() {
       )}
 
       {activeWorkspace && (
-        <section className="card" aria-label="Workspace activity history">
+        <section className="card" aria-label={tx("Workspace activity history", "Çalışma alanı aktivite geçmişi")}>
           <h2 style={{ marginTop: 0, fontSize: 16 }}>
-            Recent Activity — {activeWorkspace.name}
+            {tx("Recent Activity", "Son Aktiviteler")} — {activeWorkspace.name}
           </h2>
           {loadingActivities ? (
-            <LoadingState label="Loading activity history..." />
+            <LoadingState label={tx("Loading activity history...", "Aktivite geçmişi yükleniyor...")} />
           ) : activities.length === 0 ? (
-            <p style={{ color: "var(--text-secondary)" }}>No activity recorded yet.</p>
+            <p style={{ color: "var(--text-secondary)" }}>{tx("No activity recorded yet.", "Henüz kayıtlı aktivite yok.")}</p>
           ) : (
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Time</th>
-                    <th>Action</th>
-                    <th>Summary</th>
+                    <th>{t("common.time")}</th>
+                    <th>{tx("Action", "İşlem")}</th>
+                    <th>{tx("Summary", "Özet")}</th>
                   </tr>
                 </thead>
                 <tbody>

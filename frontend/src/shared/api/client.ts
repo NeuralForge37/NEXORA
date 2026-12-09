@@ -36,9 +36,8 @@ const API_BASE = "/api/v1";
 
 interface TokenStore {
   getAccessToken: () => string | null;
-  getRefreshToken: () => string | null;
   getOrganizationId: () => string | null;
-  setTokens: (tokens: TokenPair) => void;
+  setAccessToken: (tokens: TokenPair) => void;
   clearSession: () => void;
 }
 
@@ -50,20 +49,20 @@ export function configureApiTokenStore(store: TokenStore): void {
 
 async function tryRefreshSession(): Promise<boolean> {
   if (!tokenStore) return false;
-  const refresh = tokenStore.getRefreshToken();
-  if (!refresh) return false;
 
+  // Refresh token is managed strictly via HttpOnly cookie — never read from JS storage.
   const resp = await fetch(`${API_BASE}/auth/refresh`, {
     method: "POST",
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refresh_token: refresh }),
+    body: JSON.stringify({}),
   });
   if (!resp.ok) {
     tokenStore.clearSession();
     return false;
   }
   const envelope = (await resp.json()) as ApiEnvelope<TokenPair>;
-  tokenStore.setTokens(envelope.data);
+  tokenStore.setAccessToken(envelope.data);
   return true;
 }
 
@@ -75,6 +74,9 @@ export async function apiRequest<T>(
   const resolvedHeaders = new Headers(headers);
   if (!resolvedHeaders.has("Content-Type") && rest.body && !(rest.body instanceof FormData)) {
     resolvedHeaders.set("Content-Type", "application/json");
+  }
+  if (typeof document !== "undefined" && document.documentElement?.lang && !resolvedHeaders.has("Accept-Language")) {
+    resolvedHeaders.set("Accept-Language", document.documentElement.lang);
   }
 
   if (!skipAuth && tokenStore) {
@@ -90,6 +92,7 @@ export async function apiRequest<T>(
 
   const resp = await fetch(`${API_BASE}${path}`, {
     ...rest,
+    credentials: "include",
     headers: resolvedHeaders,
   });
 

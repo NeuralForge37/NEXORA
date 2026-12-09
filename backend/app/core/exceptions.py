@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.logging import request_id_ctx
@@ -65,6 +66,21 @@ class RateLimitError(AppError):
             429,
             "https://nexora.local/errors/rate-limited",
             "Rate Limit Exceeded",
+            detail,
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+class ServiceUnavailableError(AppError):
+    def __init__(
+        self,
+        detail: str = "Required security or backend service is temporarily unavailable.",
+        retry_after: int = 5,
+    ) -> None:
+        super().__init__(
+            503,
+            "https://nexora.local/errors/service-unavailable",
+            "Service Unavailable",
             detail,
             headers={"Retry-After": str(retry_after)},
         )
@@ -151,6 +167,75 @@ def register_exception_handlers(app: FastAPI) -> None:
             error_type=f"https://nexora.local/errors/http-{exc.status_code}",
             title="HTTP Error",
             detail=str(exc.detail) if exc.detail else "Request could not be processed.",
+            instance=str(request.url.path),
+            correlation_id=correlation_id,
+        )
+
+    @app.exception_handler(OperationalError)
+    async def handle_db_operational_error(
+        request: Request, exc: OperationalError
+    ) -> JSONResponse:
+        correlation_id = getattr(request.state, "request_id", request_id_ctx.get())
+        err_text = str(exc.orig or exc).lower()
+        logger.exception(
+            "Database operational error",
+            extra={
+                "extra_data": {
+                    "path": str(request.url.path),
+                    "exc_type": "OperationalError",
+                    "correlation_id": correlation_id,
+                }
+            },
+        )
+        if any(
+            marker in err_text
+            for marker in (
+                "no such column",
+                "no such table",
+                "undefined column",
+                "does not exist",
+            )
+        ):
+            return _problem_response(
+                status_code=503,
+                error_type="https://nexora.local/errors/database-migration-required",
+                title="Database Migration Required",
+                detail=(
+                    "Database schema is out of date and pending migrations must be applied "
+                    "before this request can complete. Contact the platform administrator."
+                ),
+                instance=str(request.url.path),
+                correlation_id=correlation_id,
+            )
+        return _problem_response(
+            status_code=503,
+            error_type="https://nexora.local/errors/database-unavailable",
+            title="Database Temporarily Unavailable",
+            detail="Database service could not complete the request. Please retry shortly.",
+            instance=str(request.url.path),
+            correlation_id=correlation_id,
+        )
+
+    @app.exception_handler(IntegrityError)
+    async def handle_db_integrity_error(
+        request: Request, exc: IntegrityError
+    ) -> JSONResponse:
+        correlation_id = getattr(request.state, "request_id", request_id_ctx.get())
+        logger.warning(
+            "Database integrity constraint conflict",
+            extra={
+                "extra_data": {
+                    "path": str(request.url.path),
+                    "exc_type": type(exc).__name__,
+                    "correlation_id": correlation_id,
+                }
+            },
+        )
+        return _problem_response(
+            status_code=409,
+            error_type="https://nexora.local/errors/conflict",
+            title="Conflict",
+            detail="The requested change conflicts with an existing record.",
             instance=str(request.url.path),
             correlation_id=correlation_id,
         )

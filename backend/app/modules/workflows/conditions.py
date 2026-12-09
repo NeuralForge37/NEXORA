@@ -132,6 +132,23 @@ def apply_safe_data_mapping(mapping: dict[str, Any], context: dict[str, Any]) ->
             out[str(key)] = val
         elif isinstance(val, dict):
             out[str(key)] = apply_safe_data_mapping(val, context)
+        elif isinstance(val, list):
+            mapped_list: list[Any] = []
+            for item in val[:100]:
+                if isinstance(item, dict):
+                    mapped_list.append(apply_safe_data_mapping(item, context))
+                elif isinstance(item, str):
+                    m = _TEMPLATE_REF_RE.match(item.strip())
+                    if m:
+                        _, resolved_item = resolve_context_path(context, m.group(1))
+                        mapped_list.append(resolved_item)
+                    else:
+                        mapped_list.append(item)
+                elif isinstance(item, (int, float, bool)) or item is None:
+                    mapped_list.append(item)
+                else:
+                    mapped_list.append(str(item))
+            out[str(key)] = mapped_list
         else:
             out[str(key)] = str(val)
     return out

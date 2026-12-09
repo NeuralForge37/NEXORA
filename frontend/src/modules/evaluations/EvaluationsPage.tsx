@@ -7,6 +7,7 @@ import {
   LoadingState,
   ModeBadge,
 } from "../../shared/components/StatusWidgets";
+import { useLocale } from "../../shared/i18n/LocaleContext";
 import type {
   EvalCompareResult,
   EvalDataset,
@@ -15,6 +16,7 @@ import type {
 
 export function EvaluationsPage() {
   const { activeWorkspace, hasPermission } = useAuth();
+  const { t, tx } = useLocale();
   const [datasets, setDatasets] = useState<EvalDataset[]>([]);
   const [runs, setRuns] = useState<EvalRun[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,11 +54,11 @@ export function EvaluationsPage() {
         setSelectedDsId(dsRes.data[0].id);
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load evaluation data.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to load evaluation data.", "Değerlendirme verileri yüklenemedi."));
     } finally {
       setLoading(false);
     }
-  }, [selectedDsId]);
+  }, [selectedDsId, tx]);
 
   useEffect(() => {
     void loadAll();
@@ -74,13 +76,13 @@ export function EvaluationsPage() {
           workspace_id: activeWorkspace?.id ?? null,
         }),
       });
-      setNotice(`Created evaluation dataset "${res.data.name}".`);
+      setNotice(tx(`Created evaluation dataset "${res.data.name}".`, `"${res.data.name}" değerlendirme veri seti oluşturuldu.`));
       setDsName("");
       setDsDesc("");
       setSelectedDsId(res.data.id);
       await loadAll();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to create dataset.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to create dataset.", "Veri seti oluşturulamadı."));
     }
   }
 
@@ -103,12 +105,12 @@ export function EvaluationsPage() {
           is_injection_test: isInjection,
         }),
       });
-      setNotice(`Added evaluation case "${caseName}".`);
+      setNotice(tx(`Added evaluation case "${caseName}".`, `"${caseName}" değerlendirme vakası eklendi.`));
       setCaseName("");
       setCaseInput("");
       await loadAll();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to add evaluation case.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to add evaluation case.", "Değerlendirme vakası eklenemedi."));
     }
   }
 
@@ -124,11 +126,14 @@ export function EvaluationsPage() {
         }),
       });
       setNotice(
-        `Evaluation run completed (${res.data.evaluation_category}): ${res.data.passed_cases}/${res.data.total_cases} passed (${res.data.pass_rate}%).`
+        tx(
+          `Evaluation run completed (${res.data.evaluation_category}): ${res.data.passed_cases}/${res.data.total_cases} passed (${res.data.pass_rate}%).`,
+          `Değerlendirme çalıştırması tamamlandı (${res.data.evaluation_category}): ${res.data.passed_cases}/${res.data.total_cases} geçti (%${res.data.pass_rate}).`
+        )
       );
       await loadAll();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Evaluation run failed.");
+      setError(err instanceof ApiError ? err.message : tx("Evaluation run failed.", "Değerlendirme çalıştırması başarısız."));
     }
   }
 
@@ -141,7 +146,7 @@ export function EvaluationsPage() {
       );
       setCompareRes(res.data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Run comparison failed.");
+      setError(err instanceof ApiError ? err.message : tx("Run comparison failed.", "Çalıştırma karşılaştırması başarısız."));
     }
   }
 
@@ -149,9 +154,9 @@ export function EvaluationsPage() {
     <>
       <div className="page-header">
         <div>
-          <h1>AI Evaluation &amp; Regression Testing</h1>
+          <h1>{t("page.evaluations.title")}</h1>
           <p className="page-subtitle">
-            Reproducible offline test suites for structured output, tool routing, citations, and prompt-injection resilience. Simulation runs are clearly labeled SIMULATION_BASED and do not prove real external LLM accuracy.
+            {t("page.evaluations.subtitle")}
           </p>
         </div>
         <ModeBadge mode="SIMULATION" />
@@ -165,54 +170,54 @@ export function EvaluationsPage() {
       )}
 
       {loading ? (
-        <LoadingState label="Loading evaluation datasets & runs..." />
+        <LoadingState label={tx("Loading evaluation datasets & runs...", "Değerlendirme veri setleri ve çalıştırmaları yükleniyor...")} />
       ) : (
         <div style={{ display: "grid", gap: 16 }}>
           {hasPermission("evals:run") && (
             <div className="grid-cards">
               <section className="card">
-                <h2 style={{ marginTop: 0, fontSize: 17 }}>Create Evaluation Dataset</h2>
+                <h2 style={{ marginTop: 0, fontSize: 17 }}>{tx("Create Evaluation Dataset", "Değerlendirme Veri Seti Oluştur")}</h2>
                 <form
                   onSubmit={(e) => void handleCreateDataset(e)}
                   style={{ display: "grid", gap: 8 }}
                 >
                   <input
                     className="input"
-                    placeholder="Dataset name (e.g. Support Safety & Schema Suite)"
+                    placeholder={tx("Dataset name (e.g. Support Safety & Schema Suite)", "Veri seti adı (örn. Destek Güvenlik ve Şema Paketi)")}
                     value={dsName}
                     onChange={(e) => setDsName(e.target.value)}
                     required
                   />
                   <input
                     className="input"
-                    placeholder="Description"
+                    placeholder={tx("Description", "Açıklama")}
                     value={dsDesc}
                     onChange={(e) => setDsDesc(e.target.value)}
                   />
                   <button type="submit" className="btn btn-primary">
-                    Create Dataset
+                    {tx("Create Dataset", "Veri Seti Oluştur")}
                   </button>
                 </form>
               </section>
 
               <section className="card">
-                <h2 style={{ marginTop: 0, fontSize: 17 }}>Add Test Case &amp; Execute Run</h2>
+                <h2 style={{ marginTop: 0, fontSize: 17 }}>{tx("Add Test Case & Execute Run", "Test Vakası Ekle ve Çalıştır")}</h2>
                 <form onSubmit={(e) => void handleAddCase(e)} style={{ display: "grid", gap: 8 }}>
                   <select
                     className="select"
                     value={selectedDsId}
                     onChange={(e) => setSelectedDsId(e.target.value)}
                   >
-                    <option value="">Select dataset...</option>
+                    <option value="">{tx("Select dataset...", "Veri seti seçin...")}</option>
                     {datasets.map((d) => (
                       <option key={d.id} value={d.id}>
-                        {d.name} ({d.case_count} cases)
+                        {d.name} ({d.case_count} {tx("cases", "vaka")})
                       </option>
                     ))}
                   </select>
                   <input
                     className="input"
-                    placeholder="Case name"
+                    placeholder={tx("Case name", "Vaka adı")}
                     value={caseName}
                     onChange={(e) => setCaseName(e.target.value)}
                     required
@@ -220,14 +225,14 @@ export function EvaluationsPage() {
                   <textarea
                     className="input"
                     rows={2}
-                    placeholder="Test case input text..."
+                    placeholder={tx("Test case input text...", "Test vakası girdi metni...")}
                     value={caseInput}
                     onChange={(e) => setCaseInput(e.target.value)}
                     required
                   />
                   <input
                     className="input"
-                    placeholder="Expected keywords (comma separated)"
+                    placeholder={tx("Expected keywords (comma separated)", "Beklenen anahtar kelimeler (virgülle ayrılmış)")}
                     value={caseKeywords}
                     onChange={(e) => setCaseKeywords(e.target.value)}
                   />
@@ -238,7 +243,7 @@ export function EvaluationsPage() {
                         checked={requireStructured}
                         onChange={(e) => setRequireStructured(e.target.checked)}
                       />
-                      <span>Require structured JSON</span>
+                      <span>{tx("Require structured JSON", "Yapılandırılmış JSON zorunlu")}</span>
                     </label>
                     <label style={{ display: "flex", gap: 6 }}>
                       <input
@@ -246,12 +251,12 @@ export function EvaluationsPage() {
                         checked={isInjection}
                         onChange={(e) => setIsInjection(e.target.checked)}
                       />
-                      <span>Injection safety test</span>
+                      <span>{tx("Injection safety test", "Enjeksiyon güvenlik testi")}</span>
                     </label>
                   </div>
                   <div style={{ display: "flex", gap: 8 }}>
                     <button type="submit" className="btn" disabled={!selectedDsId}>
-                      Add Case
+                      {tx("Add Case", "Vaka Ekle")}
                     </button>
                     <button
                       type="button"
@@ -259,7 +264,7 @@ export function EvaluationsPage() {
                       disabled={!selectedDsId}
                       onClick={() => void handleRunEval()}
                     >
-                      Run Offline Evaluation
+                      {tx("Run Offline Evaluation", "Çevrimdışı Değerlendirmeyi Çalıştır")}
                     </button>
                   </div>
                 </form>
@@ -269,7 +274,7 @@ export function EvaluationsPage() {
 
           {runs.length >= 2 && (
             <section className="card">
-              <h2 style={{ marginTop: 0, fontSize: 17 }}>Regression Comparison</h2>
+              <h2 style={{ marginTop: 0, fontSize: 17 }}>{tx("Regression Comparison", "Regresyon Karşılaştırması")}</h2>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                 <select
                   className="select"
@@ -277,7 +282,7 @@ export function EvaluationsPage() {
                   value={baselineRunId}
                   onChange={(e) => setBaselineRunId(e.target.value)}
                 >
-                  <option value="">Baseline run...</option>
+                  <option value="">{tx("Baseline run...", "Temel çalıştırma...")}</option>
                   {runs.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.id.slice(0, 8)} • {r.pass_rate}% ({r.evaluation_category})
@@ -290,7 +295,7 @@ export function EvaluationsPage() {
                   value={candidateRunId}
                   onChange={(e) => setCandidateRunId(e.target.value)}
                 >
-                  <option value="">Candidate run...</option>
+                  <option value="">{tx("Candidate run...", "Aday çalıştırma...")}</option>
                   {runs.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.id.slice(0, 8)} • {r.pass_rate}% ({r.evaluation_category})
@@ -303,15 +308,15 @@ export function EvaluationsPage() {
                   disabled={!baselineRunId || !candidateRunId}
                   onClick={() => void handleCompareRuns()}
                 >
-                  Compare Runs
+                  {tx("Compare Runs", "Çalıştırmaları Karşılaştır")}
                 </button>
               </div>
               {compareRes && (
                 <div style={{ marginTop: 10, fontSize: 13 }}>
                   <strong>
-                    Pass rate delta: {compareRes.pass_rate_delta >= 0 ? "+" : ""}
-                    {compareRes.pass_rate_delta}% | Regressions: {compareRes.regressions_count} |
-                    Improvements: {compareRes.improvements_count}
+                    {tx("Pass rate delta:", "Başarı oranı farkı:")} {compareRes.pass_rate_delta >= 0 ? "+" : ""}
+                    {compareRes.pass_rate_delta}% | {tx("Regressions:", "Regresyonlar:")} {compareRes.regressions_count} |{" "}
+                    {tx("Improvements:", "İyileştirmeler:")} {compareRes.improvements_count}
                   </strong>
                 </div>
               )}
@@ -319,11 +324,11 @@ export function EvaluationsPage() {
           )}
 
           <section className="card">
-            <h2 style={{ marginTop: 0, fontSize: 17 }}>Evaluation Runs</h2>
+            <h2 style={{ marginTop: 0, fontSize: 17 }}>{tx("Evaluation Runs", "Değerlendirme Çalıştırmaları")}</h2>
             {runs.length === 0 ? (
               <EmptyState
-                title="No evaluation runs recorded"
-                description="Create a dataset, add test cases, and execute an offline evaluation run above."
+                title={tx("No evaluation runs recorded", "Kayıtlı değerlendirme çalıştırması yok")}
+                description={tx("Create a dataset, add test cases, and execute an offline evaluation run above.", "Yukarıdan bir veri seti oluşturun, test vakaları ekleyin ve çevrimdışı değerlendirme çalıştırın.")}
               />
             ) : (
               <div style={{ display: "grid", gap: 12 }}>
@@ -338,7 +343,7 @@ export function EvaluationsPage() {
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap" }}>
                       <strong>
-                        {run.passed_cases}/{run.total_cases} Passed ({run.pass_rate}%)
+                        {run.passed_cases}/{run.total_cases} {tx("Passed", "Geçti")} ({run.pass_rate}%)
                       </strong>
                       <span className="badge badge-neutral">{run.evaluation_category}</span>
                     </div>
@@ -348,7 +353,7 @@ export function EvaluationsPage() {
                     <ul style={{ margin: "8px 0 0", paddingLeft: 18, fontSize: 13 }}>
                       {run.results.map((r) => (
                         <li key={r.id}>
-                          <strong>{r.case_name}:</strong> {r.passed ? "PASS" : "FAIL"} (score{" "}
+                          <strong>{r.case_name}:</strong> {r.passed ? "PASS" : "FAIL"} ({tx("score", "puan")}{" "}
                           {r.score})
                         </li>
                       ))}

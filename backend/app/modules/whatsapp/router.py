@@ -55,6 +55,27 @@ async def create_whatsapp_account(
     )
 
 
+@router.post("/accounts/{account_id}/test-connection")
+async def test_whatsapp_account_connection(
+    account_id: str,
+    request: Request,
+    ctx: Annotated[AuthContext, Depends(require_permission(Permission.WHATSAPP_MANAGE))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    result = await WhatsAppService.test_connection(
+        db,
+        ctx=ctx,
+        account_id=account_id,
+        settings=request.app.state.settings,
+        vault_cipher=request.app.state.vault_cipher,
+    )
+    return build_envelope(
+        result,
+        request_id=ctx.request_id,
+        execution_mode=str(result.get("environment_mode") or request.app.state.settings.default_execution_mode),
+    )
+
+
 @router.get("/templates")
 async def list_whatsapp_templates(
     request: Request,
@@ -154,6 +175,29 @@ async def handoff_whatsapp_conversation(
         row.model_dump(mode="json"),
         request_id=ctx.request_id,
         execution_mode=request.app.state.settings.default_execution_mode,
+    )
+
+
+@router.post("/conversations/{conversation_id}/route-agent")
+async def route_whatsapp_conversation_to_agent(
+    conversation_id: str,
+    request: Request,
+    ctx: Annotated[AuthContext, Depends(require_permission(Permission.AGENTS_RUN))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    agent_id: str | None = Query(default=None),
+):
+    row = await WhatsAppService.route_conversation_to_agent(
+        db,
+        ctx=ctx,
+        conversation_id=conversation_id,
+        agent_id=agent_id,
+        settings=request.app.state.settings,
+        vault_cipher=request.app.state.vault_cipher,
+    )
+    return build_envelope(
+        row.model_dump(mode="json"),
+        request_id=ctx.request_id,
+        execution_mode=row.execution_mode,
     )
 
 

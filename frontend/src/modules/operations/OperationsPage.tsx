@@ -7,10 +7,12 @@ import {
   LoadingState,
   SuccessBanner,
 } from "../../shared/components/StatusWidgets";
+import { useLocale } from "../../shared/i18n/LocaleContext";
 import type { OpsProject, OpsTask, OpsTaskDetail, OrgMember } from "../../shared/types/api";
 
 export function OperationsPage() {
   const { activeWorkspace, hasPermission } = useAuth();
+  const { t, tx } = useLocale();
   const [tasks, setTasks] = useState<OpsTask[]>([]);
   const [projects, setProjects] = useState<OpsProject[]>([]);
   const [members, setMembers] = useState<OrgMember[]>([]);
@@ -46,11 +48,11 @@ export function OperationsPage() {
         setMembers(mRes.data);
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load operations tasks.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to load operations tasks.", "Operasyon görevleri yüklenemedi."));
     } finally {
       setLoading(false);
     }
-  }, [hasPermission, overdueOnly, statusFilter]);
+  }, [hasPermission, overdueOnly, statusFilter, tx]);
 
   useEffect(() => {
     void loadOps();
@@ -73,10 +75,10 @@ export function OperationsPage() {
       });
       setTitle("");
       setDueDate("");
-      setSuccess("Operational task created.");
+      setSuccess(tx("Operational task created.", "Operasyonel görev oluşturuldu."));
       await loadOps();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to create task.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to create task.", "Görev oluşturulamadı."));
     }
   }
 
@@ -88,14 +90,14 @@ export function OperationsPage() {
         method: "POST",
         body: JSON.stringify({ to_status: toStatus }),
       });
-      setSuccess(`Task moved to ${toStatus}.`);
+      setSuccess(tx(`Task moved to ${toStatus}.`, `Görev ${toStatus} durumuna taşındı.`));
       await loadOps();
       if (selectedTask?.id === taskId) {
         const detail = await apiRequest<OpsTaskDetail>(`/ops/tasks/${taskId}`);
         setSelectedTask(detail.data);
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Status transition rejected.");
+      setError(err instanceof ApiError ? err.message : tx("Status transition rejected.", "Durum geçişi reddedildi."));
     }
   }
 
@@ -106,10 +108,10 @@ export function OperationsPage() {
         method: "POST",
         body: JSON.stringify({ assignee_user_id: userId || null }),
       });
-      setSuccess("Task assignment updated (internal notification recorded).");
+      setSuccess(tx("Task assignment updated (internal notification recorded).", "Görev ataması güncellendi (dahili bildirim kaydedildi)."));
       await loadOps();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Assignment failed.");
+      setError(err instanceof ApiError ? err.message : tx("Assignment failed.", "Atama başarısız."));
     }
   }
 
@@ -118,7 +120,7 @@ export function OperationsPage() {
       const detail = await apiRequest<OpsTaskDetail>(`/ops/tasks/${taskId}`);
       setSelectedTask(detail.data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load task details.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to load task details.", "Görev detayları yüklenemedi."));
     }
   }
 
@@ -134,7 +136,7 @@ export function OperationsPage() {
       const detail = await apiRequest<OpsTaskDetail>(`/ops/tasks/${selectedTask.id}`);
       setSelectedTask(detail.data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to add comment.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to add comment.", "Yorum eklenemedi."));
     }
   }
 
@@ -142,27 +144,27 @@ export function OperationsPage() {
     <>
       <div className="page-header">
         <div>
-          <h1>Business Operations &amp; Tasks</h1>
+          <h1>{t("page.operations.title")}</h1>
           <p className="page-subtitle">
-            Controlled workflow transitions, due-date overdue detection, assignment, and task history.
+            {t("page.operations.subtitle")}
           </p>
         </div>
         <div className="topbar-controls">
           <select
-            aria-label="Filter by status"
+            aria-label={tx("Filter by status", "Duruma göre filtrele")}
             className="select"
             style={{ width: "auto" }}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
-            <option value="">All Statuses</option>
+            <option value="">{tx("All Statuses", "Tüm Durumlar")}</option>
             {["TODO", "IN_PROGRESS", "IN_REVIEW", "BLOCKED", "DONE", "CANCELLED"].map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
           </select>
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
             <input type="checkbox" checked={overdueOnly} onChange={(e) => setOverdueOnly(e.target.checked)} />
-            <span>Overdue only</span>
+            <span>{tx("Overdue only", "Yalnızca gecikenler")}</span>
           </label>
         </div>
       </div>
@@ -172,15 +174,15 @@ export function OperationsPage() {
 
       {hasPermission("ops:write") && (
         <section className="card">
-          <h2 style={{ marginTop: 0, fontSize: 16 }}>Create Operational Task</h2>
+          <h2 style={{ marginTop: 0, fontSize: 16 }}>{tx("Create Operational Task", "Operasyonel Görev Oluştur")}</h2>
           <form className="form-grid" onSubmit={(e) => void handleCreateTask(e)}>
             <div className="grid-cards">
               <div className="field">
-                <label htmlFor="t-title">Task Title</label>
+                <label htmlFor="t-title">{tx("Task Title", "Görev Başlığı")}</label>
                 <input id="t-title" className="input" required value={title} onChange={(e) => setTitle(e.target.value)} />
               </div>
               <div className="field">
-                <label htmlFor="t-prio">Priority</label>
+                <label htmlFor="t-prio">{tx("Priority", "Öncelik")}</label>
                 <select id="t-prio" className="select" value={priority} onChange={(e) => setPriority(e.target.value)}>
                   {["LOW", "MEDIUM", "HIGH", "URGENT"].map((p) => (
                     <option key={p} value={p}>{p}</option>
@@ -188,14 +190,14 @@ export function OperationsPage() {
                 </select>
               </div>
               <div className="field">
-                <label htmlFor="t-due">Due Date</label>
+                <label htmlFor="t-due">{tx("Due Date", "Son Tarih")}</label>
                 <input id="t-due" type="date" className="input" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
               </div>
               {members.length > 0 && (
                 <div className="field">
-                  <label htmlFor="t-ass">Assignee</label>
+                  <label htmlFor="t-ass">{tx("Assignee", "Atanan Kişi")}</label>
                   <select id="t-ass" className="select" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
-                    <option value="">Unassigned</option>
+                    <option value="">{tx("Unassigned", "Atanmamış")}</option>
                     {members.map((m) => (
                       <option key={m.user_id} value={m.user_id}>{m.full_name} ({m.role})</option>
                     ))}
@@ -204,57 +206,57 @@ export function OperationsPage() {
               )}
             </div>
             <div>
-              <button type="submit" className="btn btn-primary">Create Task</button>
+              <button type="submit" className="btn btn-primary">{tx("Create Task", "Görev Oluştur")}</button>
             </div>
           </form>
         </section>
       )}
 
       {loading ? (
-        <LoadingState label="Loading operational tasks..." />
+        <LoadingState label={tx("Loading operational tasks...", "Operasyonel görevler yükleniyor...")} />
       ) : tasks.length === 0 ? (
-        <EmptyState title="No tasks found" description="Create an operational task or adjust your status/overdue filters." />
+        <EmptyState title={tx("No tasks found", "Görev bulunamadı")} description={tx("Create an operational task or adjust your status/overdue filters.", "Operasyonel bir görev oluşturun veya durum/gecikme filtrelerini değiştirin.")} />
       ) : (
         <section className="card">
           <div style={{ marginBottom: 10, fontSize: 12, color: "var(--text-secondary)" }}>
-            Active projects: {projects.length} · Showing {tasks.length} tasks
+            {tx("Active projects", "Aktif projeler")}: {projects.length} · {tx("Showing", "Gösterilen")} {tasks.length} {tx("tasks", "görev")}
           </div>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Task</th>
-                  <th>Status</th>
-                  <th>Priority</th>
-                  <th>Due</th>
-                  <th>Transition</th>
-                  {hasPermission("ops:assign") && members.length > 0 && <th>Assign</th>}
+                  <th>{tx("Task", "Görev")}</th>
+                  <th>{t("common.status")}</th>
+                  <th>{tx("Priority", "Öncelik")}</th>
+                  <th>{tx("Due", "Son Tarih")}</th>
+                  <th>{tx("Transition", "Geçiş")}</th>
+                  {hasPermission("ops:assign") && members.length > 0 && <th>{tx("Assign", "Ata")}</th>}
                 </tr>
               </thead>
               <tbody>
-                {tasks.map((t) => (
-                  <tr key={t.id}>
+                {tasks.map((task) => (
+                  <tr key={task.id}>
                     <td>
                       <button
                         type="button"
                         className="btn"
                         style={{ padding: "2px 8px" }}
-                        onClick={() => void handleOpenDetail(t.id)}
+                        onClick={() => void handleOpenDetail(task.id)}
                       >
-                        {t.title}
+                        {task.title}
                       </button>
                     </td>
-                    <td><span className="badge badge-neutral">{t.status}</span></td>
-                    <td className="mono">{t.priority}</td>
+                    <td><span className="badge badge-neutral">{task.status}</span></td>
+                    <td className="mono">{task.priority}</td>
                     <td>
-                      {t.due_at ? new Date(t.due_at).toLocaleDateString() : "-"}
-                      {t.is_overdue && <span className="badge badge-sim" style={{ marginLeft: 6 }}>OVERDUE</span>}
+                      {task.due_at ? new Date(task.due_at).toLocaleDateString() : "-"}
+                      {task.is_overdue && <span className="badge badge-sim" style={{ marginLeft: 6 }}>{tx("OVERDUE", "GECİKMİŞ")}</span>}
                     </td>
                     <td>
                       <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                         {hasPermission("ops:write") &&
-                          t.allowed_next_statuses.map((st) => (
-                            <button key={st} type="button" className="btn" onClick={() => void handleTransition(t.id, st)}>
+                          task.allowed_next_statuses.map((st) => (
+                            <button key={st} type="button" className="btn" onClick={() => void handleTransition(task.id, st)}>
                               → {st}
                             </button>
                           ))}
@@ -263,12 +265,12 @@ export function OperationsPage() {
                     {hasPermission("ops:assign") && members.length > 0 && (
                       <td>
                         <select
-                          aria-label={`Assign ${t.title}`}
+                          aria-label={tx(`Assign ${task.title}`, `${task.title} görevini ata`)}
                           className="select"
-                          value={t.assignee_user_id ?? ""}
-                          onChange={(e) => void handleAssign(t.id, e.target.value)}
+                          value={task.assignee_user_id ?? ""}
+                          onChange={(e) => void handleAssign(task.id, e.target.value)}
                         >
-                          <option value="">Unassigned</option>
+                          <option value="">{tx("Unassigned", "Atanmamış")}</option>
                           {members.map((m) => (
                             <option key={m.user_id} value={m.user_id}>{m.full_name}</option>
                           ))}
@@ -286,11 +288,11 @@ export function OperationsPage() {
       {selectedTask && (
         <section className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <h2 style={{ marginTop: 0, fontSize: 16 }}>Task Details: {selectedTask.title}</h2>
-            <button type="button" className="btn" onClick={() => setSelectedTask(null)}>Close</button>
+            <h2 style={{ marginTop: 0, fontSize: 16 }}>{tx("Task Details:", "Görev Detayları:")} {selectedTask.title}</h2>
+            <button type="button" className="btn" onClick={() => setSelectedTask(null)}>{t("common.close")}</button>
           </div>
-          <p>{selectedTask.description || "No description."}</p>
-          <h3>Comments ({selectedTask.comments.length})</h3>
+          <p>{selectedTask.description || tx("No description.", "Açıklama yok.")}</p>
+          <h3>{tx("Comments", "Yorumlar")} ({selectedTask.comments.length})</h3>
           <ul>
             {selectedTask.comments.map((c) => (
               <li key={c.id}>{c.body} <span className="mono">({new Date(c.created_at).toLocaleString()})</span></li>
@@ -299,13 +301,13 @@ export function OperationsPage() {
           {hasPermission("ops:write") && (
             <form onSubmit={(e) => void handleAddComment(e)} style={{ display: "flex", gap: 8 }}>
               <input
-                aria-label="Add comment"
+                aria-label={tx("Add comment", "Yorum ekle")}
                 className="input"
-                placeholder="Write an update..."
+                placeholder={tx("Write an update...", "Bir güncelleme yazın...")}
                 value={commentBody}
                 onChange={(e) => setCommentBody(e.target.value)}
               />
-              <button type="submit" className="btn btn-primary">Comment</button>
+              <button type="submit" className="btn btn-primary">{tx("Comment", "Yorum Yap")}</button>
             </form>
           )}
         </section>

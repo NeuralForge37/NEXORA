@@ -29,6 +29,7 @@ def make_test_settings(
     """Create isolated test settings with a fresh random 256-bit AES-GCM key."""
     random_master_key = base64.urlsafe_b64encode(os.urandom(32)).decode("ascii")
     return Settings(
+        _env_file=None,
         app_env="test",
         app_debug=False,
         default_execution_mode="SIMULATION",
@@ -37,6 +38,9 @@ def make_test_settings(
         jwt_secret_key="test-only-jwt-secret-key-at-least-32-bytes-long",
         vault_master_key=random_master_key,
         vault_key_version="v1",
+        gemini_api_key="",
+        gemini_mode="SIMULATION",
+        llm_provider="simulation",
         rate_limit_enabled=rate_limit_enabled,
         auth_rate_limit_max_requests=auth_rate_limit_max_requests,
         auth_rate_limit_window_seconds=60,

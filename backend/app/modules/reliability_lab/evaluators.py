@@ -351,6 +351,39 @@ class ReliabilityRunner:
                     else "Inspect failing stage in stage_results and remediate cross-module policy gap."
                 )
 
+            elif category == "LIVE_GEMINI_ACCEPTANCE":
+                live_out = await target.probe_live_gemini_acceptance(
+                    scenario_id=str(params.get("scenario_id") or "LIVE-01")
+                )
+                if live_out.status in ("NOT_TESTED", "BLOCKED"):
+                    status = "NOT_TESTED"
+                    score = 0.0
+                    remediation = (
+                        "Live Gemini API quota/availability blocked execution; re-run when quota allows."
+                        if live_out.status == "BLOCKED"
+                        else "Configure authorized GEMINI_API_KEY and run in LIVE mode."
+                    )
+                elif live_out.status == "PASS":
+                    status = "PASS"
+                    score = 1.0
+                    remediation = f"Verified {live_out.scenario_id} live against {live_out.model_name}."
+                else:
+                    status = "FAIL"
+                    score = 0.0
+                    remediation = f"Investigate {live_out.scenario_id} failure: {live_out.detail[:180]}"
+                evidence = {
+                    "scenario_id": live_out.scenario_id,
+                    "outcome_status": live_out.status,
+                    "execution_id": live_out.execution_id,
+                    "model_name": live_out.model_name,
+                    "rounds_used": live_out.rounds_used,
+                    "tool_calls_used": live_out.tool_calls_used,
+                    "input_tokens": live_out.input_tokens,
+                    "output_tokens": live_out.output_tokens,
+                    "detail": live_out.detail,
+                    **live_out.evidence,
+                }
+
             else:
                 status = "WARNING"
                 score = 0.5

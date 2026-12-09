@@ -7,10 +7,12 @@ import {
   LoadingState,
   SuccessBanner,
 } from "../../shared/components/StatusWidgets";
+import { useLocale } from "../../shared/i18n/LocaleContext";
 import type { VaultSecretMeta } from "../../shared/types/api";
 
 export function VaultPage() {
   const { activeWorkspace, hasPermission } = useAuth();
+  const { t, tx } = useLocale();
   const [secrets, setSecrets] = useState<VaultSecretMeta[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -82,16 +84,19 @@ export function VaultPage() {
     <>
       <div className="page-header">
         <div>
-          <h1>Secrets Vault</h1>
+          <h1>{t("page.vault.title")}</h1>
           <p className="page-subtitle">
-            Credentials are encrypted locally with AES-256-GCM envelope encryption. Values are never shown after saving.
+            {t("page.vault.subtitle")}
           </p>
         </div>
       </div>
 
       <div className="alert alert-info">
         <span>
-          Local Vault Security Note: Uses AES-256-GCM envelope encryption keyed from `VAULT_MASTER_KEY`. Not an external KMS/HSM. Keep `SIMULATION` mode active when you do not want to enter live credentials.
+          {tx(
+            "Local Vault Security Note: Uses AES-256-GCM envelope encryption keyed from VAULT_MASTER_KEY. Not an external KMS/HSM. Keep SIMULATION mode active when you do not want to enter live credentials.",
+            "Yerel Kasa Güvenlik Notu: VAULT_MASTER_KEY tabanlı AES-256-GCM zarf şifreleme kullanır. Harici bir KMS/HSM değildir. Canlı kimlik bilgisi girmek istemiyorsanız SIMULATION modunu aktif tutun."
+          )}
         </span>
       </div>
 
@@ -99,11 +104,11 @@ export function VaultPage() {
       <SuccessBanner message={success} />
 
       {hasPermission("vault:manage") && (
-        <section className="card" aria-label="Store encrypted credential">
-          <h2 style={{ marginTop: 0, fontSize: 16 }}>Add Credential</h2>
+        <section className="card" aria-label={tx("Store encrypted credential", "Şifreli kimlik bilgisi sakla")}>
+          <h2 style={{ marginTop: 0, fontSize: 16 }}>{tx("Add Credential", "Kimlik Bilgisi Ekle")}</h2>
           <form className="form-grid" onSubmit={(e) => void handleCreate(e)}>
             <div className="field">
-              <label htmlFor="sec-name">Credential Name</label>
+              <label htmlFor="sec-name">{tx("Credential Name", "Kimlik Bilgisi Adı")}</label>
               <input
                 id="sec-name"
                 className="input"
@@ -116,7 +121,7 @@ export function VaultPage() {
             </div>
 
             <div className="field">
-              <label htmlFor="sec-provider">Integration Provider</label>
+              <label htmlFor="sec-provider">{tx("Integration Provider", "Entegrasyon Sağlayıcısı")}</label>
               <select
                 id="sec-provider"
                 className="select"
@@ -124,6 +129,8 @@ export function VaultPage() {
                 onChange={(e) => setProvider(e.target.value)}
               >
                 <option value="gemini">Gemini AI</option>
+                <option value="openai">OpenAI (BYOK)</option>
+                <option value="anthropic">Anthropic (BYOK)</option>
                 <option value="whatsapp">WhatsApp Business Cloud</option>
                 <option value="google_workspace">Google Workspace</option>
                 <option value="n8n">n8n Automation</option>
@@ -133,7 +140,9 @@ export function VaultPage() {
             </div>
 
             <div className="field">
-              <label htmlFor="sec-val">Secret Value (stored encrypted, never displayed again)</label>
+              <label htmlFor="sec-val">
+                {tx("Secret Value (stored encrypted, never displayed again)", "Gizli Değer (şifreli saklanır, bir daha gösterilmez)")}
+              </label>
               <input
                 id="sec-val"
                 type="password"
@@ -145,19 +154,19 @@ export function VaultPage() {
             </div>
 
             <div className="field">
-              <label htmlFor="sec-desc">Description</label>
+              <label htmlFor="sec-desc">{tx("Description", "Açıklama")}</label>
               <input
                 id="sec-desc"
                 className="input"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Used for Sandbox testing"
+                placeholder={tx("Used for Sandbox testing", "Sandbox testleri için kullanılır")}
               />
             </div>
 
             <div>
               <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? "Encrypting..." : "Encrypt & Store"}
+                {saving ? tx("Encrypting...", "Şifreleniyor...") : tx("Encrypt & Store", "Şifrele ve Sakla")}
               </button>
             </div>
           </form>
@@ -165,11 +174,14 @@ export function VaultPage() {
       )}
 
       {loading ? (
-        <LoadingState label="Loading encrypted secret metadata..." />
+        <LoadingState label={tx("Loading encrypted secret metadata...", "Şifreli anahtar üst verileri yükleniyor...")} />
       ) : secrets.length === 0 ? (
         <EmptyState
-          title="Vault is empty"
-          description="No integration credentials stored for this organization yet. SIMULATION capabilities do not require real keys."
+          title={tx("Vault is empty", "Kasa boş")}
+          description={tx(
+            "No integration credentials stored for this organization yet. SIMULATION capabilities do not require real keys.",
+            "Bu kuruluş için henüz kayıtlı kimlik bilgisi yok. SIMULATION özellikleri gerçek anahtar gerektirmez."
+          )}
         />
       ) : (
         <section className="card">
@@ -177,12 +189,12 @@ export function VaultPage() {
             <table>
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Provider</th>
-                  <th>Masked Preview</th>
-                  <th>Encryption</th>
-                  <th>Updated</th>
-                  {hasPermission("vault:manage") && <th>Actions</th>}
+                  <th>{t("common.name")}</th>
+                  <th>{tx("Provider", "Sağlayıcı")}</th>
+                  <th>{tx("Masked Preview", "Maskeli Önizleme")}</th>
+                  <th>{tx("Encryption", "Şifreleme")}</th>
+                  <th>{tx("Updated", "Güncellendi")}</th>
+                  {hasPermission("vault:manage") && <th>{t("common.actions")}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -202,7 +214,7 @@ export function VaultPage() {
                           className="btn btn-danger"
                           onClick={() => void handleDelete(sec.id, sec.name)}
                         >
-                          Delete
+                          {tx("Delete", "Sil")}
                         </button>
                       </td>
                     )}

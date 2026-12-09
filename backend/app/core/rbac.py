@@ -130,11 +130,22 @@ class Permission(StrEnum):
     RELIABILITY_MANAGE = "reliability:manage"
     OBSERVABILITY_READ = "observability:read"
     OBSERVABILITY_MANAGE = "observability:manage"
+    # Modules 24 & 26: Documentation, Onboarding & AI Adoption Training
+    DOCS_READ = "docs:read"
+    ONBOARDING_MANAGE = "onboarding:manage"
+    TRAINING_READ = "training:read"
+    TRAINING_MANAGE = "training:manage"
+    # Free Beta Foundation: BYOK, Support & Diagnostics, Owner Platform Administration
+    BYOK_READ = "byok:read"
+    BYOK_MANAGE = "byok:manage"
+    SUPPORT_READ = "support:read"
+    SUPPORT_WRITE = "support:write"
+    OWNER_ADMIN = "owner:admin"
 
 
 ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
     RoleName.SUPER_ADMIN: frozenset(Permission),
-    RoleName.TENANT_ADMIN: frozenset(Permission),
+    RoleName.TENANT_ADMIN: frozenset(p for p in Permission if p != Permission.OWNER_ADMIN),
     RoleName.OPS_MANAGER: frozenset(
         {
             Permission.ORG_READ,
@@ -208,6 +219,13 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.RELIABILITY_MANAGE,
             Permission.OBSERVABILITY_READ,
             Permission.OBSERVABILITY_MANAGE,
+            Permission.DOCS_READ,
+            Permission.ONBOARDING_MANAGE,
+            Permission.TRAINING_READ,
+            Permission.TRAINING_MANAGE,
+            Permission.BYOK_READ,
+            Permission.SUPPORT_READ,
+            Permission.SUPPORT_WRITE,
         }
     ),
     RoleName.AI_ENGINEER: frozenset(
@@ -261,6 +279,14 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.RELIABILITY_LAB_RUN,
             Permission.RELIABILITY_READ,
             Permission.OBSERVABILITY_READ,
+            Permission.DOCS_READ,
+            Permission.ONBOARDING_MANAGE,
+            Permission.TRAINING_READ,
+            Permission.TRAINING_MANAGE,
+            Permission.BYOK_READ,
+            Permission.BYOK_MANAGE,
+            Permission.SUPPORT_READ,
+            Permission.SUPPORT_WRITE,
         }
     ),
     RoleName.AGENT_OPERATOR: frozenset(
@@ -298,6 +324,11 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.RELIABILITY_LAB_READ,
             Permission.RELIABILITY_READ,
             Permission.OBSERVABILITY_READ,
+            Permission.DOCS_READ,
+            Permission.TRAINING_READ,
+            Permission.BYOK_READ,
+            Permission.SUPPORT_READ,
+            Permission.SUPPORT_WRITE,
         }
     ),
     RoleName.AUDITOR: frozenset(
@@ -334,6 +365,10 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.RELIABILITY_LAB_READ,
             Permission.RELIABILITY_READ,
             Permission.OBSERVABILITY_READ,
+            Permission.DOCS_READ,
+            Permission.TRAINING_READ,
+            Permission.BYOK_READ,
+            Permission.SUPPORT_READ,
         }
     ),
     RoleName.VIEWER: frozenset(
@@ -358,6 +393,10 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.APPROVALS_READ,
             Permission.RELIABILITY_LAB_READ,
             Permission.OBSERVABILITY_READ,
+            Permission.DOCS_READ,
+            Permission.TRAINING_READ,
+            Permission.SUPPORT_READ,
+            Permission.SUPPORT_WRITE,
         }
     ),
 }
@@ -382,8 +421,16 @@ class AuthContext:
     permissions: frozenset[Permission]
     request_id: str
     is_super_admin: bool = False
+    account_tier: str = "STANDARD"
+    is_platform_owner: bool = False
+
+    @property
+    def is_beta_user(self) -> bool:
+        return not self.is_platform_owner and self.account_tier == "BETA"
 
     def has(self, permission: Permission) -> bool:
+        if self.is_platform_owner:
+            return True
         return permission in self.permissions
 
 
@@ -449,8 +496,26 @@ async def get_current_context(
         raise ForbiddenError("Organization is suspended.")
 
     role = RoleName(membership.role)
-    permissions = get_permissions_for_role(role)
+    account_tier = getattr(user, "account_tier", "STANDARD") or "STANDARD"
+    is_explicit_owner = (
+        bool(user.is_super_admin)
+        or role == RoleName.SUPER_ADMIN
+        or account_tier == "OWNER"
+        or (user.email.strip().lower() in settings.owner_emails_set)
+    )
+    # Preserve existing local developer owner experience on existing local SQLite DB
+    # without weakening test, staging, or production authorization boundaries.
+    is_local_dev_owner = (
+        settings.app_env == "development"
+        and not settings.beta_mode_enabled
+        and account_tier != "BETA"
+        and role == RoleName.TENANT_ADMIN
+    )
+    is_platform_owner = is_explicit_owner or is_local_dev_owner
+    permissions = frozenset(Permission) if is_platform_owner else get_permissions_for_role(role)
     req_id = getattr(request.state, "request_id", request_id_ctx.get())
+    request.state.organization_id = organization.id
+    request.state.user_id = user.id
 
     return AuthContext(
         user_id=user.id,
@@ -462,6 +527,8 @@ async def get_current_context(
         permissions=permissions,
         request_id=req_id,
         is_super_admin=user.is_super_admin,
+        account_tier="OWNER" if is_platform_owner else account_tier,
+        is_platform_owner=is_platform_owner,
     )
 
 
@@ -474,6 +541,21 @@ def require_permission(permission: Permission):
         if not ctx.has(permission):
             raise ForbiddenError(
                 f"Role '{ctx.role.value}' does not hold required permission '{permission.value}'."
+            )
+        return ctx
+
+    return _guard
+
+
+def require_platform_owner():
+    """FastAPI dependency enforcing strict server-side Platform Owner authorization."""
+
+    async def _guard(
+        ctx: Annotated[AuthContext, Depends(get_current_context)],
+    ) -> AuthContext:
+        if not ctx.is_platform_owner:
+            raise ForbiddenError(
+                "Platform Owner authorization is required for this administrative resource."
             )
         return ctx
 

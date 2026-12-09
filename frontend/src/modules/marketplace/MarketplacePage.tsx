@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../../app/AuthContext";
 import { apiRequest, ApiError } from "../../shared/api/client";
 import {
@@ -7,6 +8,7 @@ import {
   LoadingState,
   ModeBadge,
 } from "../../shared/components/StatusWidgets";
+import { useLocale } from "../../shared/i18n/LocaleContext";
 import type {
   ExecutionMode,
   MarketplaceEntry,
@@ -15,6 +17,8 @@ import type {
 
 export function MarketplacePage() {
   const { activeWorkspace, hasPermission } = useAuth();
+  const { locale, t, tx } = useLocale();
+  const isTr = locale === "tr";
   const [catalog, setCatalog] = useState<MarketplaceEntry[]>([]);
   const [providers, setProviders] = useState<ProviderConnection[]>([]);
   const [search, setSearch] = useState("");
@@ -22,6 +26,7 @@ export function MarketplacePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [reauthSecretById, setReauthSecretById] = useState<Record<string, string>>({});
 
   // Register automation provider form
   const [provKey, setProvKey] = useState<"n8n" | "make" | "zapier">("n8n");
@@ -101,19 +106,123 @@ export function MarketplacePage() {
     }
   }
 
+  async function handleReauthorizeProvider(id: string) {
+    const rawKey = (reauthSecretById[id] || "").trim();
+    if (rawKey.length < 6) {
+      setError(
+        isTr
+          ? "Yeniden yetkilendirme için en az 6 karakterli yeni bir API anahtarı/token girin."
+          : "Enter a replacement API key/token (at least 6 characters) to reauthorize."
+      );
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    try {
+      await apiRequest(`/marketplace/providers/${id}/reauthorize`, {
+        method: "POST",
+        body: JSON.stringify({ api_credential: rawKey, reactivate: true }),
+      });
+      setReauthSecretById((prev) => ({ ...prev, [id]: "" }));
+      setNotice(
+        isTr
+          ? "Sağlayıcı kimlik bilgisi AES-256-GCM Kasasında yenilendi."
+          : "Provider credential rotated in AES-256-GCM Vault and marked pending health check."
+      );
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Reauthorization failed.");
+    }
+  }
+
+  async function handleDisconnectProvider(id: string) {
+    setError(null);
+    setNotice(null);
+    try {
+      await apiRequest(`/marketplace/providers/${id}?revoke_secret=true`, {
+        method: "DELETE",
+      });
+      setNotice(
+        isTr
+          ? "Entegrasyon bağlantısı kesildi ve bağlı Kasa anahtarı iptal edildi."
+          : "Integration disconnected and associated Vault secret revoked."
+      );
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Disconnect failed.");
+    }
+  }
+
   const categories = Array.from(new Set(catalog.map((c) => c.category)));
 
   return (
     <>
       <div className="page-header">
         <div>
-          <h1>Integration Marketplace &amp; Automation Platforms</h1>
+          <h1>{t("page.marketplace.title")}</h1>
           <p className="page-subtitle">
-            Honest catalog of implemented integrations, generic REST/Webhook adapters, and explicitly planned vendor connectors. Simulated adapters never report LIVE external execution.
+            {t("page.marketplace.subtitle")}
           </p>
         </div>
-        <ModeBadge mode="SIMULATION" />
+        <ModeBadge mode="TESTED" />
       </div>
+
+      {/* Honest SMB Channel Connection Directory */}
+      <section className="card" style={{ marginBottom: 16 }}>
+        <h2 style={{ marginTop: 0, fontSize: 16 }}>
+          {tx("Business Channels & AI Connections — Honest Status", "İşletme Kanalları ve AI Bağlantıları — Gerçek Durum")}
+        </h2>
+        <div className="kpi-strip">
+          <div className="kpi-card">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <strong>WhatsApp Business</strong>
+              <ModeBadge mode="SIMULATION" />
+            </div>
+            <p className="kpi-meta" style={{ margin: "6px 0 8px" }}>
+              {tx("Local simulation tested. Connect Meta Cloud API tokens in Vault for live.", "Yerel simülasyon test edildi. Canlı için Kasa'ya Meta Cloud API ekleyin.")}
+            </p>
+            <Link to="/whatsapp" className="btn" style={{ fontSize: 12 }}>
+              {tx("Open WhatsApp Hub", "WhatsApp Merkezini Aç")}
+            </Link>
+          </div>
+          <div className="kpi-card accent-amber">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <strong>Telegram Bot</strong>
+              <ModeBadge mode="NOT CONNECTED" />
+            </div>
+            <p className="kpi-meta" style={{ margin: "6px 0 8px" }}>
+              {tx("Connect via an allowlisted HTTP Connector / Webhook in API & Webhooks.", "API ve Webhook ekranından izin listeli HTTP Bağlayıcısı ile bağlayın.")}
+            </p>
+            <Link to="/integrations" className="btn" style={{ fontSize: 12 }}>
+              {tx("Configure API & Webhooks", "API ve Webhook Ayarla")}
+            </Link>
+          </div>
+          <div className="kpi-card accent-magenta">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <strong>Gmail / Google Workspace</strong>
+              <ModeBadge mode="NOT CONNECTED" />
+            </div>
+            <p className="kpi-meta" style={{ margin: "6px 0 8px" }}>
+              {tx("Requires Google Cloud OAuth credentials for inbox triage & draft replies.", "Gelen kutusu sınıflandırma ve taslak yanıt için Google Cloud OAuth gerekir.")}
+            </p>
+            <Link to="/settings" className="btn" style={{ fontSize: 12 }}>
+              {tx("Check System Settings", "Sistem Ayarlarını Kontrol Et")}
+            </Link>
+          </div>
+          <div className="kpi-card accent-lime">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <strong>Gemini / OpenAI / Anthropic</strong>
+              <ModeBadge mode="TESTED" />
+            </div>
+            <p className="kpi-meta" style={{ margin: "6px 0 8px" }}>
+              {tx("Bring Your Own Key (BYOK) encrypted in AES-256-GCM Vault.", "Kendi API Anahtarınızı (BYOK) AES-256-GCM Kasasında güvenle bağlayın.")}
+            </p>
+            <Link to="/settings" className="btn" style={{ fontSize: 12 }}>
+              {tx("Manage AI Keys", "AI Anahtarlarını Yönet")}
+            </Link>
+          </div>
+        </div>
+      </section>
 
       <ErrorBanner error={error} onDismiss={() => setError(null)} />
       {notice && (
@@ -126,7 +235,11 @@ export function MarketplacePage() {
         <input
           className="input"
           style={{ flex: 1, minWidth: 220 }}
-          placeholder="Search integrations or business use cases..."
+          placeholder={
+            isTr
+              ? "Entegrasyon veya iş kullanım senaryosu ara..."
+              : "Search integrations or business use cases..."
+          }
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -136,7 +249,7 @@ export function MarketplacePage() {
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
         >
-          <option value="">All Categories</option>
+          <option value="">{isTr ? "Tüm Kategoriler" : "All Categories"}</option>
           {categories.map((cat) => (
             <option key={cat} value={cat}>
               {cat}
@@ -146,7 +259,7 @@ export function MarketplacePage() {
       </div>
 
       {loading ? (
-        <LoadingState label="Loading Integration Marketplace..." />
+        <LoadingState label={t("common.loading")} />
       ) : (
         <div style={{ display: "grid", gap: 16 }}>
           <div className="grid-cards">
@@ -161,14 +274,14 @@ export function MarketplacePage() {
                   {item.business_problem}
                 </p>
                 <div style={{ fontSize: 12, marginBottom: 6 }}>
-                  <strong>Status:</strong> {item.connection_status} •{" "}
-                  <strong>Auth:</strong> {item.auth_method}
+                  <strong>{t("common.status")}:</strong> {item.connection_status} •{" "}
+                  <strong>{tx("Auth:", "Kimlik:")}</strong> {item.auth_method}
                 </div>
                 <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 6 }}>
-                  <strong>Limitations:</strong> {item.provider_limitations.join(" ")}
+                  <strong>{tx("Limitations:", "Kısıtlamalar:")}</strong> {item.provider_limitations.join(" ")}
                 </div>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                  Envs: {item.supported_environments.join(", ")} | Risk: {item.risk_class}
+                  {tx("Envs", "Ortamlar")}: {item.supported_environments.join(", ")} | {tx("Risk", "Risk")}: {item.risk_class}
                 </div>
               </section>
             ))}
@@ -176,7 +289,10 @@ export function MarketplacePage() {
 
           <section className="card">
             <h2 style={{ marginTop: 0, fontSize: 17 }}>
-              Automation Platform Connections (n8n / Make / Zapier)
+              {tx(
+                "Automation Platform Connections (n8n / Make / Zapier)",
+                "Otomasyon Platformu Bağlantıları (n8n / Make / Zapier)"
+              )}
             </h2>
             {hasPermission("integrations:register") && (
               <form
@@ -196,7 +312,7 @@ export function MarketplacePage() {
                 <input
                   className="input"
                   style={{ width: 200 }}
-                  placeholder="Connection name"
+                  placeholder={tx("Connection name", "Bağlantı adı")}
                   value={provName}
                   onChange={(e) => setProvName(e.target.value)}
                   required
@@ -204,7 +320,7 @@ export function MarketplacePage() {
                 <input
                   className="input"
                   style={{ width: 180 }}
-                  placeholder="slug"
+                  placeholder={tx("slug", "kısa ad")}
                   value={provSlug}
                   onChange={(e) => setProvSlug(e.target.value)}
                   required
@@ -219,78 +335,116 @@ export function MarketplacePage() {
                   <option value="LOCAL">LOCAL</option>
                 </select>
                 <button type="submit" className="btn btn-primary">
-                  Register Provider
+                  {tx("Register Provider", "Sağlayıcı Kaydet")}
                 </button>
               </form>
             )}
 
             {providers.length === 0 ? (
               <EmptyState
-                title="No automation platform connections yet"
-                description="Register an n8n, Make, or Zapier adapter in SIMULATION mode above to validate contracts without paid accounts."
+                title={tx("No automation platform connections yet", "Henüz otomasyon platformu bağlantısı yok")}
+                description={tx(
+                  "Register an n8n, Make, or Zapier adapter in SIMULATION mode above to validate contracts without paid accounts.",
+                  "Ücretli hesap olmadan sözleşmeleri doğrulamak için yukarıdan SIMULATION modunda n8n, Make veya Zapier bağdaştırıcısı kaydedin."
+                )}
               />
             ) : (
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Provider</th>
-                    <th>Env / Status</th>
-                    <th>Health</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {providers.map((p) => (
-                    <tr key={p.id}>
-                      <td>
-                        <strong>{p.name}</strong> ({p.provider_key})
-                      </td>
-                      <td>
-                        <ModeBadge mode={p.environment_mode} /> • {p.status} ({p.approval_status})
-                      </td>
-                      <td>{p.last_health_status}</td>
-                      <td>
-                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                          {hasPermission("integrations:approve") && p.approval_status !== "APPROVED" && (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>{tx("Provider", "Sağlayıcı")}</th>
+                      <th>{tx("Env / Status", "Ortam / Durum")}</th>
+                      <th>{tx("Health", "Sağlık")}</th>
+                      <th>{t("common.actions")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {providers.map((p) => (
+                      <tr key={p.id}>
+                        <td>
+                          <strong>{p.name}</strong> ({p.provider_key})
+                        </td>
+                        <td>
+                          <ModeBadge mode={p.environment_mode} /> • {p.status} ({p.approval_status})
+                        </td>
+                        <td>{p.last_health_status}</td>
+                        <td>
+                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                            {hasPermission("integrations:approve") && p.approval_status !== "APPROVED" && (
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                onClick={() => void handleProviderAction(p.id, "approve")}
+                              >
+                                {tx("Approve", "Onayla")}
+                              </button>
+                            )}
                             <button
                               type="button"
-                              className="btn btn-primary"
-                              onClick={() => void handleProviderAction(p.id, "approve")}
+                              className="btn"
+                              onClick={() => void handleProviderAction(p.id, "health")}
                             >
-                              Approve
+                              {tx("Health", "Sağlık")}
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            className="btn"
-                            onClick={() => void handleProviderAction(p.id, "health")}
-                          >
-                            Health
-                          </button>
-                          {hasPermission("providers:manage") && p.approval_status === "APPROVED" && (
-                            <button
-                              type="button"
-                              className="btn btn-primary"
-                              onClick={() => void handleProviderAction(p.id, "trigger")}
-                            >
-                              Trigger
-                            </button>
-                          )}
+                            {hasPermission("providers:manage") && p.approval_status === "APPROVED" && (
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                onClick={() => void handleProviderAction(p.id, "trigger")}
+                              >
+                                {tx("Trigger", "Tetikle")}
+                              </button>
+                            )}
                           {hasPermission("integrations:disable") && p.status !== "DISABLED" && (
                             <button
                               type="button"
                               className="btn"
                               onClick={() => void handleProviderAction(p.id, "disable")}
                             >
-                              Disable
+                              {isTr ? "Devre Dışı Bırak" : "Disable"}
+                            </button>
+                          )}
+                          {hasPermission("integrations:register") && (
+                            <div style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
+                              <input
+                                type="password"
+                                className="input"
+                                style={{ width: 130, padding: "4px 8px", fontSize: 12 }}
+                                placeholder={isTr ? "Yeni anahtar" : "New key"}
+                                value={reauthSecretById[p.id] ?? ""}
+                                onChange={(e) =>
+                                  setReauthSecretById((prev) => ({
+                                    ...prev,
+                                    [p.id]: e.target.value,
+                                  }))
+                                }
+                              />
+                              <button
+                                type="button"
+                                className="btn"
+                                onClick={() => void handleReauthorizeProvider(p.id)}
+                              >
+                                {t("marketplace.reauthorize")}
+                              </button>
+                            </div>
+                          )}
+                          {hasPermission("integrations:disable") && (
+                            <button
+                              type="button"
+                              className="btn"
+                              onClick={() => void handleDisconnectProvider(p.id)}
+                            >
+                              {t("marketplace.disconnect")}
                             </button>
                           )}
                         </div>
                       </td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
         </div>

@@ -32,9 +32,17 @@ class ProviderConnectionResponse(BaseModel):
     vault_secret_id: str | None
     last_health_status: str
     last_error_summary: str | None
+    auth_type: str = "API_KEY_VAULT"
+    required_permissions: list[str] = Field(default_factory=list)
     approved_by: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class ProviderReauthorizeRequest(BaseModel):
+    vault_secret_id: str | None = Field(default=None, max_length=36)
+    api_credential: str | None = Field(default=None, min_length=6, max_length=2048)
+    reactivate: bool = True
 
 
 class ProviderTriggerRequest(BaseModel):

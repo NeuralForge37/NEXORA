@@ -7,6 +7,7 @@ import {
   LoadingState,
   ModeBadge,
 } from "../../shared/components/StatusWidgets";
+import { useLocale } from "../../shared/i18n/LocaleContext";
 import type {
   ExecutionMode,
   WhatsAppAccount,
@@ -18,6 +19,7 @@ import type {
 
 export function WhatsAppHubPage() {
   const { activeWorkspace, hasPermission } = useAuth();
+  const { t, tx } = useLocale();
   const [accounts, setAccounts] = useState<WhatsAppAccount[]>([]);
   const [templates, setTemplates] = useState<WhatsAppTemplate[]>([]);
   const [consents, setConsents] = useState<WhatsAppConsent[]>([]);
@@ -206,50 +208,50 @@ export function WhatsAppHubPage() {
     }
   }
 
-  if (loading) return <LoadingState label="Loading WhatsApp Business Hub..." />;
+  if (loading) return <LoadingState label={tx("Loading WhatsApp Business Hub...", "WhatsApp Business Merkezi yükleniyor...")} />;
 
   return (
     <div className="page-container">
       <div className="page-header">
         <div>
-          <h1>WhatsApp Business Communication Hub</h1>
+          <h1>{t("page.whatsapp.title")}</h1>
           <p className="muted">
-            Meta Cloud API webhook verification, 24-hour customer service window enforcement, templates, consent, AI handoff, and human approvals.
+            {t("page.whatsapp.subtitle")}
           </p>
         </div>
         <ModeBadge mode="SIMULATION" />
       </div>
 
-      {error && <ErrorBanner error={error} />}
-      {notice && <div className="card" style={{ borderLeft: "4px solid #16a34a" }}>{notice}</div>}
+      {error && <ErrorBanner error={error} onDismiss={() => setError(null)} />}
+      {notice && <div className="alert alert-success">{notice}</div>}
 
-      <div className="grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+      <div className="grid-cards">
         {hasPermission("whatsapp:manage") && (
           <section className="card">
-            <h2>Register WhatsApp Account</h2>
+            <h2>{tx("Register WhatsApp Account", "WhatsApp Hesabı Kaydet")}</h2>
             <form onSubmit={handleCreateAccount} className="form-stack">
               <label>
-                Account Name
-                <input value={acctName} onChange={(e) => setAcctName(e.target.value)} required />
+                {tx("Account Name", "Hesap Adı")}
+                <input className="input" value={acctName} onChange={(e) => setAcctName(e.target.value)} required />
               </label>
               <label>
-                Meta Phone Number ID
-                <input value={phoneNumberId} onChange={(e) => setPhoneNumberId(e.target.value)} required />
+                {tx("Meta Phone Number ID", "Meta Telefon Numarası ID")}
+                <input className="input" value={phoneNumberId} onChange={(e) => setPhoneNumberId(e.target.value)} required />
               </label>
               <label>
                 WABA ID
-                <input value={wabaId} onChange={(e) => setWabaId(e.target.value)} required />
+                <input className="input" value={wabaId} onChange={(e) => setWabaId(e.target.value)} required />
               </label>
               <label>
-                Display Phone
-                <input value={displayPhone} onChange={(e) => setDisplayPhone(e.target.value)} required />
+                {tx("Display Phone", "Görünen Telefon")}
+                <input className="input" value={displayPhone} onChange={(e) => setDisplayPhone(e.target.value)} required />
               </label>
               <label>
-                Environment Mode
-                <select value={envMode} onChange={(e) => setEnvMode(e.target.value as ExecutionMode)}>
-                  <option value="SIMULATION">SIMULATION (Safe Offline Default)</option>
-                  <option value="SANDBOX">SANDBOX (Requires Vault Secrets + Opt-In)</option>
-                  <option value="LIVE">LIVE (Requires Vault Secrets + Opt-In)</option>
+                {tx("Environment Mode", "Ortam Modu")}
+                <select className="select" value={envMode} onChange={(e) => setEnvMode(e.target.value as ExecutionMode)}>
+                  <option value="SIMULATION">{tx("SIMULATION (Safe Offline Default)", "SIMULATION (Güvenli Çevrimdışı Varsayılan)")}</option>
+                  <option value="SANDBOX">{tx("SANDBOX (Requires Vault Secrets + Opt-In)", "SANDBOX (Kasa Anahtarları + Onay Gerekir)")}</option>
+                  <option value="LIVE">{tx("LIVE (Requires Vault Secrets + Opt-In)", "LIVE (Kasa Anahtarları + Onay Gerekir)")}</option>
                 </select>
               </label>
               <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -258,39 +260,39 @@ export function WhatsAppHubPage() {
                   checked={requireApproval}
                   onChange={(e) => setRequireApproval(e.target.checked)}
                 />
-                Require human approval for outbound replies
+                {tx("Require human approval for outbound replies", "Giden yanıtlar için insan onayı zorunlu")}
               </label>
-              <button type="submit" className="btn-primary">Register Account</button>
+              <button type="submit" className="btn btn-primary">{tx("Register Account", "Hesabı Kaydet")}</button>
             </form>
           </section>
         )}
 
         {hasPermission("whatsapp:send") && (
           <section className="card">
-            <h2>Simulate Inbound Webhook (SIMULATION)</h2>
+            <h2>{tx("Simulate Inbound Webhook (SIMULATION)", "Gelen Webhook Simülasyonu (SIMULATION)")}</h2>
             <form onSubmit={handleSimulateInbound} className="form-stack">
               <label>
-                Account
-                <select value={simAccountId} onChange={(e) => setSimAccountId(e.target.value)} required>
-                  <option value="">Select account...</option>
+                {tx("Account", "Hesap")}
+                <select className="select" value={simAccountId} onChange={(e) => setSimAccountId(e.target.value)} required>
+                  <option value="">{tx("Select account...", "Hesap seçin...")}</option>
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>{a.name} ({a.environment_mode})</option>
                   ))}
                 </select>
               </label>
               <label>
-                Customer Phone
-                <input value={simPhone} onChange={(e) => setSimPhone(e.target.value)} required />
+                {tx("Customer Phone", "Müşteri Telefonu")}
+                <input className="input" value={simPhone} onChange={(e) => setSimPhone(e.target.value)} required />
               </label>
               <label>
-                Customer Name
-                <input value={simName} onChange={(e) => setSimName(e.target.value)} required />
+                {tx("Customer Name", "Müşteri Adı")}
+                <input className="input" value={simName} onChange={(e) => setSimName(e.target.value)} required />
               </label>
               <label>
-                Inbound Message
-                <input value={simText} onChange={(e) => setSimText(e.target.value)} required />
+                {tx("Inbound Message", "Gelen Mesaj")}
+                <input className="input" value={simText} onChange={(e) => setSimText(e.target.value)} required />
               </label>
-              <button type="submit" className="btn-primary">Simulate Inbound Message</button>
+              <button type="submit" className="btn btn-primary">{tx("Simulate Inbound Message", "Gelen Mesajı Simüle Et")}</button>
             </form>
           </section>
         )}
@@ -298,38 +300,39 @@ export function WhatsAppHubPage() {
 
       {hasPermission("whatsapp:send") && accounts.length > 0 && (
         <section className="card" style={{ marginTop: 16 }}>
-          <h2>Send Outbound Message (24h Window &amp; Template Policy Enforced)</h2>
+          <h2>{tx("Send Outbound Message (24h Window & Template Policy Enforced)", "Giden Mesaj Gönder (24s Penceresi ve Şablon Politikası Etkin)")}</h2>
           <form onSubmit={handleSendMessage} className="form-stack">
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
               <label>
-                Account
-                <select value={sendAccountId} onChange={(e) => setSendAccountId(e.target.value)} required>
+                {tx("Account", "Hesap")}
+                <select className="select" value={sendAccountId} onChange={(e) => setSendAccountId(e.target.value)} required>
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>{a.name}</option>
                   ))}
                 </select>
               </label>
               <label>
-                Recipient Phone
-                <input value={sendPhone} onChange={(e) => setSendPhone(e.target.value)} required />
+                {tx("Recipient Phone", "Alıcı Telefon")}
+                <input className="input" value={sendPhone} onChange={(e) => setSendPhone(e.target.value)} required />
               </label>
               <label>
-                Type
-                <select value={sendType} onChange={(e) => setSendType(e.target.value as "text" | "template")}>
-                  <option value="text">Free-Form Text (24h Window Required)</option>
-                  <option value="template">Approved Template</option>
+                {tx("Type", "Tür")}
+                <select className="select" value={sendType} onChange={(e) => setSendType(e.target.value as "text" | "template")}>
+                  <option value="text">{tx("Free-Form Text (24h Window Required)", "Serbest Metin (24s Penceresi Gerekli)")}</option>
+                  <option value="template">{tx("Approved Template", "Onaylı Şablon")}</option>
                 </select>
               </label>
             </div>
             {sendType === "text" ? (
               <label>
-                Message Body
-                <input value={sendBody} onChange={(e) => setSendBody(e.target.value)} required />
+                {tx("Message Body", "Mesaj İçeriği")}
+                <input className="input" value={sendBody} onChange={(e) => setSendBody(e.target.value)} required />
               </label>
             ) : (
               <label>
-                Template Name
+                {tx("Template Name", "Şablon Adı")}
                 <input
+                  className="input"
                   value={sendTemplateName}
                   onChange={(e) => setSendTemplateName(e.target.value)}
                   placeholder="order_update"
@@ -337,104 +340,108 @@ export function WhatsAppHubPage() {
                 />
               </label>
             )}
-            <button type="submit" className="btn-primary">Queue / Send Outbound</button>
+            <button type="submit" className="btn btn-primary">{tx("Queue / Send Outbound", "Kuyruğa Al / Gönder")}</button>
           </form>
         </section>
       )}
 
       <section className="card" style={{ marginTop: 16 }}>
-        <h2>Conversations ({conversations.length})</h2>
+        <h2>{tx(`Conversations (${conversations.length})`, `Sohbetler (${conversations.length})`)}</h2>
         {conversations.length === 0 ? (
-          <EmptyState title="No conversations yet" description="Simulate an inbound message or send a template to start." />
+          <EmptyState title={tx("No conversations yet", "Henüz sohbet yok")} description={tx("Simulate an inbound message or send a template to start.", "Başlamak için gelen bir mesaj simüle edin veya şablon gönderin.")} />
         ) : (
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Customer</th>
-                <th>Phone (Masked)</th>
-                <th>Status</th>
-                <th>24h Window</th>
-                <th>CRM Linked</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {conversations.map((c) => (
-                <tr key={c.id}>
-                  <td>{c.customer_display_name}</td>
-                  <td>{c.wa_id_masked}</td>
-                  <td>{c.status}</td>
-                  <td>{c.window_active ? "ACTIVE" : "EXPIRED"}</td>
-                  <td>{c.crm_contact_id ? "Yes" : "No"}</td>
-                  <td style={{ display: "flex", gap: 6 }}>
-                    <button type="button" onClick={() => setSelectedConvId(c.id)}>Inspect</button>
-                    {hasPermission("whatsapp:send") && (
-                      <button type="button" onClick={() => void handleHandoff(c.id)}>Human Handoff</button>
-                    )}
-                  </td>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{tx("Customer", "Müşteri")}</th>
+                  <th>{tx("Phone (Masked)", "Telefon (Maskeli)")}</th>
+                  <th>{t("common.status")}</th>
+                  <th>{tx("24h Window", "24s Penceresi")}</th>
+                  <th>{tx("CRM Linked", "CRM Bağlı")}</th>
+                  <th>{t("common.actions")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {conversations.map((c) => (
+                  <tr key={c.id}>
+                    <td>{c.customer_display_name}</td>
+                    <td className="mono">{c.wa_id_masked}</td>
+                    <td>{c.status}</td>
+                    <td>{c.window_active ? "ACTIVE" : "EXPIRED"}</td>
+                    <td>{c.crm_contact_id ? tx("Yes", "Evet") : tx("No", "Hayır")}</td>
+                    <td style={{ display: "flex", gap: 6 }}>
+                      <button type="button" className="btn" onClick={() => setSelectedConvId(c.id)}>{t("common.inspect")}</button>
+                      {hasPermission("whatsapp:send") && (
+                        <button type="button" className="btn" onClick={() => void handleHandoff(c.id)}>{tx("Human Handoff", "İnsana Devret")}</button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 
       <section className="card" style={{ marginTop: 16 }}>
-        <h2>Messages &amp; Approval Queue ({messages.length})</h2>
+        <h2>{tx(`Messages & Approval Queue (${messages.length})`, `Mesajlar ve Onay Kuyruğu (${messages.length})`)}</h2>
         {messages.length === 0 ? (
-          <EmptyState title="No messages" description="Messages and pending outbound approvals will appear here." />
+          <EmptyState title={tx("No messages", "Mesaj yok")} description={tx("Messages and pending outbound approvals will appear here.", "Mesajlar ve bekleyen giden onayları burada görünür.")} />
         ) : (
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Direction</th>
-                <th>Type</th>
-                <th>Content (PII-Redacted)</th>
-                <th>Status</th>
-                <th>Mode</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {messages.map((m) => (
-                <tr key={m.id}>
-                  <td>{m.direction}</td>
-                  <td>{m.message_type}</td>
-                  <td>{m.body_text}</td>
-                  <td><strong>{m.status}</strong></td>
-                  <td><ModeBadge mode={m.execution_mode} /></td>
-                  <td style={{ display: "flex", gap: 6 }}>
-                    {m.status === "PENDING_APPROVAL" && hasPermission("whatsapp:approve") && (
-                      <>
-                        <button type="button" onClick={() => void handleApprove(m.id)}>Approve</button>
-                        <button type="button" onClick={() => void handleReject(m.id)}>Reject</button>
-                      </>
-                    )}
-                    {m.status === "FAILED" && hasPermission("whatsapp:send") && (
-                      <button type="button" onClick={() => void handleRetry(m.id)}>Retry ({m.retry_count}/3)</button>
-                    )}
-                  </td>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{tx("Direction", "Yön")}</th>
+                  <th>{tx("Type", "Tür")}</th>
+                  <th>{tx("Content (PII-Redacted)", "İçerik (PII-Redakte)")}</th>
+                  <th>{t("common.status")}</th>
+                  <th>{t("common.mode")}</th>
+                  <th>{t("common.actions")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {messages.map((m) => (
+                  <tr key={m.id}>
+                    <td>{m.direction}</td>
+                    <td>{m.message_type}</td>
+                    <td>{m.body_text}</td>
+                    <td><strong>{m.status}</strong></td>
+                    <td><ModeBadge mode={m.execution_mode} /></td>
+                    <td style={{ display: "flex", gap: 6 }}>
+                      {m.status === "PENDING_APPROVAL" && hasPermission("whatsapp:approve") && (
+                        <>
+                          <button type="button" className="btn btn-primary" onClick={() => void handleApprove(m.id)}>{tx("Approve", "Onayla")}</button>
+                          <button type="button" className="btn btn-danger" onClick={() => void handleReject(m.id)}>{tx("Reject", "Reddet")}</button>
+                        </>
+                      )}
+                      {m.status === "FAILED" && hasPermission("whatsapp:send") && (
+                        <button type="button" className="btn" onClick={() => void handleRetry(m.id)}>{tx("Retry", "Tekrar Dene")} ({m.retry_count}/3)</button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 16 }}>
+      <div className="grid-cards" style={{ marginTop: 16 }}>
         <section className="card">
-          <h3>Registered Templates ({templates.length})</h3>
-          {templates.map((t) => (
-            <div key={t.id} style={{ padding: "6px 0", borderBottom: "1px solid #e2e8f0" }}>
-              <strong>{t.name}</strong> ({t.language_code} · {t.category} · {t.approval_status})
+          <h3>{tx(`Registered Templates (${templates.length})`, `Kayıtlı Şablonlar (${templates.length})`)}</h3>
+          {templates.map((tpl) => (
+            <div key={tpl.id} style={{ padding: "6px 0", borderBottom: "1px solid var(--nx-outline-subtle)" }}>
+              <strong>{tpl.name}</strong> ({tpl.language_code} · {tpl.category} · {tpl.approval_status})
             </div>
           ))}
         </section>
         <section className="card">
-          <h3>Consent &amp; Opt-Out Ledger ({consents.length})</h3>
+          <h3>{tx(`Consent & Opt-Out Ledger (${consents.length})`, `Rıza ve Çıkış Kaydı (${consents.length})`)}</h3>
           {consents.map((c) => (
-            <div key={c.id} style={{ padding: "6px 0", borderBottom: "1px solid #e2e8f0" }}>
-              {c.phone_masked} — {c.opted_out ? "OPTED OUT" : c.marketing_opt_in ? "Service + Marketing" : "Service Only"}
+            <div key={c.id} style={{ padding: "6px 0", borderBottom: "1px solid var(--nx-outline-subtle)" }}>
+              {c.phone_masked} — {c.opted_out ? "OPTED OUT" : c.marketing_opt_in ? tx("Service + Marketing", "Hizmet + Pazarlama") : tx("Service Only", "Yalnızca Hizmet")}
             </div>
           ))}
         </section>

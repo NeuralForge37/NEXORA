@@ -6,14 +6,20 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.database import new_uuid
+from app.core.exceptions import NotFoundError
+from app.core.i18n import localize_capabilities, resolve_lang
 from app.core.logging import request_id_ctx
 from app.core.rbac import AuthContext, Permission, get_db, require_permission
 from app.core.schemas import build_envelope
 from app.modules.agents.models import AIAgent
 from app.modules.approvals.models import UnifiedApprovalRequest
+from app.modules.audit.models import AuditOutcome
+from app.modules.audit.service import AuditService
 from app.modules.crm.models import CRMCompany, CRMOpportunity
 from app.modules.evaluations.models import EvalDataset
 from app.modules.integrations.models import APIConnector, WebhookEndpoint
@@ -25,6 +31,7 @@ from app.modules.prompts.models import PromptTemplate
 from app.modules.rag.models import DocumentStatus, RAGDocument
 from app.modules.reliability_lab.models import ReliabilityRun
 from app.modules.security_testing.models import SecurityTestRun
+from app.modules.system.models import FeatureFlag
 from app.modules.vault.models import VaultSecret
 from app.modules.voice.models import VoiceSession
 from app.modules.whatsapp.models import WhatsAppAccount
@@ -50,6 +57,10 @@ async def health_ready(request: Request):
     req_id = getattr(request.state, "request_id", request_id_ctx.get())
     settings = request.app.state.settings
     db_ok = await request.app.state.db_manager.check_connectivity()
+    limiter = getattr(request.app.state, "rate_limiter", None)
+    redis_ok = True
+    if settings.rate_limiter_backend == "redis" and limiter is not None:
+        redis_ok = await limiter.ping()
     if not db_ok:
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -66,8 +77,10 @@ async def health_ready(request: Request):
         )
     return build_envelope(
         {
-            "status": "ready",
+            "status": "ready" if redis_ok else "degraded",
             "database_backend": settings.database_backend,
+            "rate_limiter_backend": settings.rate_limiter_backend,
+            "rate_limiter_ready": redis_ok,
             "execution_mode": settings.default_execution_mode,
         },
         request_id=req_id,
@@ -81,24 +94,55 @@ async def get_environment_status(
     ctx: Annotated[AuthContext, Depends(require_permission(Permission.SYSTEM_READ))],
 ):
     settings = request.app.state.settings
+    db_ok = await request.app.state.db_manager.check_connectivity()
+    gemini_configured = bool(
+        settings.gemini_api_key.strip()
+        and not settings.gemini_api_key.strip().startswith("CHANGE_ME")
+    )
+    active_ai_provider = (
+        "gemini" if (settings.llm_provider == "gemini" and gemini_configured) else "simulation"
+    )
+    active_ai_model = (
+        settings.gemini_model
+        if active_ai_provider == "gemini"
+        else "nexora-sim-deterministic-v1"
+    )
+    local_frontend_url = (
+        settings.cors_origins[0] if settings.cors_origins else "http://localhost:5173"
+    )
     return build_envelope(
         {
             "app_name": settings.app_name,
             "app_version": settings.app_version,
+            "build_id": settings.app_build_id,
             "app_env": settings.app_env,
             "execution_mode": settings.default_execution_mode,
             "database_backend": settings.database_backend,
+            "database_connected": db_ok,
+            "backend_health": "HEALTHY" if db_ok else "DEGRADED",
+            "backend_host": settings.backend_host,
+            "backend_port": settings.backend_port,
+            "api_base_url": f"http://{settings.backend_host}:{settings.backend_port}/api/v1",
+            "local_frontend_url": local_frontend_url,
             "vault_algorithm": "AES-256-GCM",
             "vault_key_version": settings.vault_key_version,
             "rate_limiter_mode": (
-                "in_memory_single_process" if settings.rate_limit_enabled else "disabled"
+                "disabled"
+                if not settings.rate_limit_enabled
+                else (
+                    "redis_distributed_lua"
+                    if settings.rate_limiter_backend == "redis"
+                    else "in_memory_single_process"
+                )
             ),
+            "google_oauth_configured": settings.google_oauth_configured,
+            "beta_mode_enabled": settings.beta_mode_enabled,
             "cors_origins_count": len(settings.cors_origins),
             "llm_provider": settings.llm_provider,
-            "gemini_configured": bool(
-                settings.gemini_api_key.strip()
-                and not settings.gemini_api_key.strip().startswith("CHANGE_ME")
-            ),
+            "active_ai_provider": active_ai_provider,
+            "active_ai_model": active_ai_model,
+            "gemini_configured": gemini_configured,
+            "gemini_mode": settings.gemini_mode,
             "vector_store_backend": (
                 "pgvector_store"
                 if settings.database_backend == "postgresql_pgvector"
@@ -108,7 +152,14 @@ async def get_environment_status(
             "mcp_remote_allowed_hosts_count": len(settings.mcp_remote_allowed_hosts),
             "mcp_server_exposure_mode": settings.mcp_server_exposure_mode,
             "whatsapp_external_enabled": settings.whatsapp_external_enabled,
+            "telegram_external_enabled": settings.telegram_external_enabled,
+            "gmail_external_enabled": settings.gmail_external_enabled,
             "voice_external_telephony_enabled": settings.voice_external_telephony_enabled,
+            "scheduler_worker_mode": (
+                "BACKGROUND_WORKER_ACTIVE"
+                if settings.workflow_scheduler_enabled
+                else "ON_DEMAND_WORKER_AVAILABLE"
+            ),
         },
         request_id=ctx.request_id,
         execution_mode=settings.default_execution_mode,
@@ -1048,7 +1099,164 @@ async def list_capability_catalog(
     ]
 
     return build_envelope(
-        catalog,
+        localize_capabilities(catalog, resolve_lang(request)),
         request_id=ctx.request_id,
         execution_mode=default_mode,
+    )
+
+
+DEFAULT_FEATURE_FLAGS: list[dict[str, Any]] = [
+    {
+        "flag_key": "ai_live_gemini_enabled",
+        "label": "Live Gemini Execution Opt-In",
+        "description": "Explicit tenant opt-in flag allowing authorized Gemini LIVE agent runs (never transmits customer PII to Free Tier).",
+        "is_enabled": False,
+        "environment_scope": "ALL",
+    },
+    {
+        "flag_key": "hitl_strict_self_approval_block",
+        "label": "Strict HITL Self-Approval Prevention",
+        "description": "Prevents requesters from approving their own high-risk approval requests across MCP, Workflows, and Communication channels.",
+        "is_enabled": True,
+        "environment_scope": "ALL",
+    },
+    {
+        "flag_key": "rag_prompt_injection_quarantine",
+        "label": "RAG Untrusted Document Quarantine",
+        "description": "Wraps retrieved knowledge chunks in explicit untrusted-data boundaries and flags indirect prompt injection signals.",
+        "is_enabled": True,
+        "environment_scope": "ALL",
+    },
+    {
+        "flag_key": "mcp_local_outbound_readonly",
+        "label": "MCP Local-Only Read-Only Exposure",
+        "description": "Restricts NEXORA outbound MCP server capabilities strictly to local read-only business lookups.",
+        "is_enabled": True,
+        "environment_scope": "LOCAL",
+    },
+    {
+        "flag_key": "reliability_lab_release_gate_enforcement",
+        "label": "AI Reliability Lab Release Gate Visibility",
+        "description": "Tracks RL-1/RL-2/RL-3 offline simulation and separated LIVE Gemini release gate readiness.",
+        "is_enabled": True,
+        "environment_scope": "ALL",
+    },
+]
+
+
+class FeatureFlagUpdateRequest(BaseModel):
+    is_enabled: bool
+    description: str | None = Field(default=None, max_length=500)
+
+
+async def _ensure_feature_flags(db: AsyncSession, organization_id: str) -> list[FeatureFlag]:
+    rows = list(
+        (
+            await db.scalars(
+                select(FeatureFlag)
+                .where(FeatureFlag.organization_id == organization_id)
+                .order_by(FeatureFlag.flag_key.asc())
+            )
+        ).all()
+    )
+    existing = {r.flag_key for r in rows}
+    added = False
+    for spec in DEFAULT_FEATURE_FLAGS:
+        if spec["flag_key"] in existing:
+            continue
+        row = FeatureFlag(
+            id=new_uuid(),
+            organization_id=organization_id,
+            flag_key=spec["flag_key"],
+            label=spec["label"],
+            description=spec["description"],
+            is_enabled=bool(spec["is_enabled"]),
+            environment_scope=spec["environment_scope"],
+        )
+        db.add(row)
+        rows.append(row)
+        added = True
+    if added:
+        await db.commit()
+        rows.sort(key=lambda r: r.flag_key)
+    return rows
+
+
+def _flag_to_dict(row: FeatureFlag) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "flag_key": row.flag_key,
+        "label": row.label,
+        "description": row.description,
+        "is_enabled": row.is_enabled,
+        "environment_scope": row.environment_scope,
+        "updated_by": row.updated_by,
+        "updated_at": row.updated_at.isoformat(),
+    }
+
+
+@system_router.get("/system/feature-flags")
+async def list_feature_flags(
+    request: Request,
+    ctx: Annotated[AuthContext, Depends(require_permission(Permission.SYSTEM_READ))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    rows = await _ensure_feature_flags(db, ctx.organization_id)
+    return build_envelope(
+        {"items": [_flag_to_dict(r) for r in rows]},
+        request_id=ctx.request_id,
+        execution_mode=request.app.state.settings.default_execution_mode,
+    )
+
+
+@system_router.put("/system/feature-flags/{flag_key}")
+async def update_feature_flag(
+    flag_key: str,
+    payload: FeatureFlagUpdateRequest,
+    request: Request,
+    ctx: Annotated[AuthContext, Depends(require_permission(Permission.SYSTEM_ADMIN))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    await _ensure_feature_flags(db, ctx.organization_id)
+    row = await db.scalar(
+        select(FeatureFlag).where(
+            FeatureFlag.organization_id == ctx.organization_id,
+            FeatureFlag.flag_key == flag_key.strip(),
+        )
+    )
+    if row is None:
+        raise NotFoundError(f"Feature flag '{flag_key}' not found.")
+
+    previous_state = row.is_enabled
+    row.is_enabled = payload.is_enabled
+    if payload.description is not None:
+        row.description = payload.description.strip()
+    row.updated_by = ctx.user_id
+
+    async with AuditService.org_chain_guard(ctx.organization_id):
+        await db.flush()
+        await AuditService.append_event(
+            db,
+            organization_id=ctx.organization_id,
+            workspace_id=None,
+            actor_user_id=ctx.user_id,
+            actor_email=ctx.email,
+            action="system.feature_flag.updated",
+            resource_type="feature_flag",
+            resource_id=row.id,
+            outcome=AuditOutcome.SUCCESS,
+            request_id=ctx.request_id,
+            execution_mode=request.app.state.settings.default_execution_mode,
+            metadata={
+                "flag_key": row.flag_key,
+                "previous_enabled": previous_state,
+                "new_enabled": row.is_enabled,
+            },
+        )
+        await db.commit()
+
+    return build_envelope(
+        _flag_to_dict(row),
+        request_id=ctx.request_id,
+        execution_mode=request.app.state.settings.default_execution_mode,
     )

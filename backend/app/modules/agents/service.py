@@ -20,9 +20,12 @@ from app.core.exceptions import (
     ValidationDomainError,
 )
 from app.core.rbac import AuthContext
+from app.core.security import AES256GCMEnvelopeCipher
 from app.modules.agents.models import (
     AgentExecution,
     AgentExecutionStep,
+    AgentMemoryMessage,
+    AgentMemorySession,
     AgentStatus,
     AIAgent,
     ExecutionStatus,
@@ -32,6 +35,7 @@ from app.modules.agents.providers import (
     LLMProvider,
     LLMRequest,
     ProviderConfigurationError,
+    ToolDeclarationSpec,
     resolve_llm_provider,
 )
 from app.modules.agents.schemas import (
@@ -52,8 +56,14 @@ _SECRET_REDACT_RE = re.compile(
 )
 
 
+_API_KEY_REDACT_RE = re.compile(
+    r"(AIza[0-9A-Za-z_-]{12,}|sk-[0-9A-Za-z_-]{12,}|ghp_[0-9A-Za-z]{20,})"
+)
+
+
 def _redact_text(value: str, *, max_len: int = 1200) -> str:
     cleaned = _SECRET_REDACT_RE.sub("[REDACTED]", value)
+    cleaned = _API_KEY_REDACT_RE.sub("[REDACTED]", cleaned)
     if len(cleaned) > max_len:
         return cleaned[:max_len] + "...[truncated]"
     return cleaned
@@ -333,6 +343,7 @@ class AgentService:
         settings: Settings,
         provider_override: LLMProvider | None = None,
         output_schema_override: str | None = None,
+        vault_cipher: AES256GCMEnvelopeCipher | None = None,
     ) -> AgentExecutionResponse:
         agent = await AgentService.get_agent(
             db, organization_id=ctx.organization_id, agent_id=agent_id
@@ -343,14 +354,38 @@ class AgentService:
             workspace_id=payload.workspace_id if payload.workspace_id is not None else agent.workspace_id,
         )
 
-        # Resolve provider explicitly BEFORE running; never silently fall back
+        # Resolve provider explicitly BEFORE running; never silently fall back to simulation or platform paid key
         started = time.perf_counter()
         try:
-            provider: LLMProvider = (
-                provider_override
-                if provider_override is not None
-                else resolve_llm_provider(agent.provider, settings)
-            )
+            if provider_override is not None:
+                provider: LLMProvider = provider_override
+            elif agent.provider in (
+                "gemini",
+                "openai",
+                "anthropic",
+                "nvidia_nim",
+                "openai_compatible",
+            ):
+                from app.modules.byok.service import BYOKService
+
+                resolved_key, resolved_model, resolved_base_url, _ = (
+                    await BYOKService.resolve_provider_connection(
+                        db,
+                        ctx=ctx,
+                        provider_name=agent.provider,
+                        settings=settings,
+                        cipher=vault_cipher,
+                    )
+                )
+                provider = resolve_llm_provider(
+                    agent.provider,
+                    settings,
+                    api_key_override=resolved_key,
+                    default_model_override=resolved_model,
+                    base_url_override=resolved_base_url,
+                )
+            else:
+                provider = resolve_llm_provider(agent.provider, settings)
         except ProviderConfigurationError as cfg_err:
             failed_exec = AgentExecution(
                 id=new_uuid(),
@@ -402,9 +437,59 @@ class AgentService:
             part for part in [linked_prompt or "", agent.system_instructions] if part.strip()
         )
         effective_schema = output_schema_override or agent.output_schema_name
+        raw_tool_decls = await AgentToolExecutor.resolve_tool_declarations(
+            db,
+            organization_id=ctx.organization_id,
+            workspace_id=effective_ws,
+            allowed_tools=list(agent.allowed_tools_json or []),
+        )
+        tool_declarations = [
+            ToolDeclarationSpec(
+                name=str(d["name"]),
+                wire_name=str(d["wire_name"]),
+                description=str(d["description"]),
+                parameters_json_schema=dict(d.get("parameters_json_schema") or {}),
+            )
+            for d in raw_tool_decls
+        ]
+        canonical_to_wire = {d.name: d.resolved_wire_name for d in tool_declarations}
+
+        # Load bounded tenant-scoped conversation memory when session_id is supplied
+        memory_session: AgentMemorySession | None = None
+        conversation_history: list[dict[str, str]] = []
+        if payload.session_id:
+            session_key = payload.session_id.strip()
+            memory_session = (
+                await db.execute(
+                    select(AgentMemorySession).where(
+                        AgentMemorySession.organization_id == ctx.organization_id,
+                        AgentMemorySession.agent_id == agent.id,
+                        AgentMemorySession.session_key == session_key,
+                    )
+                )
+            ).scalar_one_or_none()
+            if memory_session is not None and payload.memory_window > 0:
+                recent_msgs = list(
+                    (
+                        await db.scalars(
+                            select(AgentMemoryMessage)
+                            .where(
+                                AgentMemoryMessage.organization_id == ctx.organization_id,
+                                AgentMemoryMessage.session_id == memory_session.id,
+                            )
+                            .order_by(AgentMemoryMessage.created_at.desc())
+                            .limit(payload.memory_window)
+                        )
+                    ).all()
+                )
+                recent_msgs.reverse()
+                conversation_history = [
+                    {"role": m.role, "content": m.content_redacted} for m in recent_msgs
+                ]
 
         step_records: list[dict[str, Any]] = []
         observations: list[dict[str, Any]] = []
+        provider_history: list[Any] = []
         rounds_used = 0
         tool_calls_used = 0
         total_in_tokens = 0
@@ -427,9 +512,13 @@ class AgentService:
                     user_prompt=payload.input_text,
                     model_name=agent.model_name,
                     allowed_tools=list(agent.allowed_tools_json or []),
+                    tool_declarations=tool_declarations,
                     tool_observations=list(observations),
+                    provider_history=list(provider_history),
+                    conversation_history=list(conversation_history),
                     output_schema_name=effective_schema,
                     round_index=round_idx,
+                    max_rounds=agent.max_rounds,
                 )
                 llm_resp = await provider.generate(llm_req)
                 exec_mode = llm_resp.execution_mode
@@ -448,10 +537,17 @@ class AgentService:
                             "round": round_idx,
                             "provider": llm_resp.provider,
                             "model": llm_resp.model_name,
+                            "advertised_tools": [d.name for d in tool_declarations],
                             "observations_count": len(observations),
                         },
                         "output_summary_json": {
                             "planned_tools": [tc.tool_name for tc in llm_resp.tool_calls],
+                            "planned_calls": [
+                                {"tool_name": tc.tool_name, "arguments": tc.arguments}
+                                for tc in llm_resp.tool_calls
+                            ],
+                            "input_tokens": llm_resp.input_tokens,
+                            "output_tokens": llm_resp.output_tokens,
                             "text_preview": _redact_text(llm_resp.text, max_len=240),
                         },
                         "error_message": None,
@@ -481,6 +577,7 @@ class AgentService:
                     return
 
                 # Execute planned tool calls with strict guardrails
+                round_tool_results: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
                 for planned in llm_resp.tool_calls:
                     if tool_calls_used >= agent.max_tool_calls:
                         final_status = ExecutionStatus.FAILED.value
@@ -555,7 +652,15 @@ class AgentService:
                         return
 
                     tool_calls_used += 1
-                    observations.append({"tool_name": planned.tool_name, "result": tool_res})
+                    observations.append(
+                        {
+                            "tool_name": planned.tool_name,
+                            "arguments": planned.arguments,
+                            "call_id": planned.call_id,
+                            "result": tool_res,
+                        }
+                    )
+                    round_tool_results.append((planned.tool_name, planned.arguments, tool_res))
                     step_records.append(
                         {
                             "step_type": "TOOL_CALL",
@@ -565,10 +670,32 @@ class AgentService:
                             "output_summary_json": {
                                 "keys": sorted(tool_res.keys()),
                                 "count": len(tool_res.get("items", tool_res.get("matches", []))),
+                                "result_preview": _redact_text(str(tool_res), max_len=400),
                             },
                             "error_message": None,
                         }
                     )
+
+                # Append lossless native Gemini turn history (preserving any thought_signature)
+                if llm_resp.provider_model_content is not None:
+                    from google.genai import types
+
+                    if not provider_history:
+                        provider_history.append(
+                            types.Content(
+                                role="user",
+                                parts=[types.Part.from_text(text=payload.input_text)],
+                            )
+                        )
+                    provider_history.append(llm_resp.provider_model_content)
+                    response_parts = [
+                        types.Part.from_function_response(
+                            name=canonical_to_wire.get(t_name, t_name),
+                            response=t_res if isinstance(t_res, dict) else {"result": t_res},
+                        )
+                        for t_name, _t_args, t_res in round_tool_results
+                    ]
+                    provider_history.append(types.Content(role="user", parts=response_parts))
 
             # Loop ended without final non-tool response
             final_status = ExecutionStatus.FAILED.value
@@ -642,6 +769,46 @@ class AgentService:
         # Flush parent execution before inserting child steps (SQLite PRAGMA foreign_keys=ON)
         await db.flush()
 
+        # Persist redacted user + assistant turns into tenant-scoped conversation memory
+        if payload.session_id and final_status == ExecutionStatus.COMPLETED.value:
+            session_key = payload.session_id.strip()
+            now_ts = utcnow()
+            if memory_session is None:
+                memory_session = AgentMemorySession(
+                    id=new_uuid(),
+                    organization_id=ctx.organization_id,
+                    workspace_id=effective_ws,
+                    agent_id=agent.id,
+                    session_key=session_key,
+                    actor_user_id=ctx.user_id,
+                    message_count=0,
+                    last_message_at=now_ts,
+                )
+                db.add(memory_session)
+                await db.flush()
+            user_msg = AgentMemoryMessage(
+                id=new_uuid(),
+                organization_id=ctx.organization_id,
+                session_id=memory_session.id,
+                execution_id=execution.id,
+                role="user",
+                content_redacted=_redact_text(payload.input_text, max_len=2000),
+                created_at=now_ts,
+            )
+            asst_msg = AgentMemoryMessage(
+                id=new_uuid(),
+                organization_id=ctx.organization_id,
+                session_id=memory_session.id,
+                execution_id=execution.id,
+                role="assistant",
+                content_redacted=_redact_text(final_output, max_len=2000),
+                created_at=utcnow(),
+            )
+            db.add_all([user_msg, asst_msg])
+            memory_session.message_count += 2
+            memory_session.last_message_at = utcnow()
+            await db.flush()
+
         orm_steps: list[AgentExecutionStep] = []
         for idx, rec in enumerate(step_records, start=1):
             step = AgentExecutionStep(
@@ -689,3 +856,103 @@ class AgentService:
             await db.commit()
 
         return _exec_to_resp(execution, orm_steps)
+
+    @staticmethod
+    async def list_memory_sessions(
+        db: AsyncSession,
+        *,
+        organization_id: str,
+        agent_id: str,
+        limit: int = 20,
+    ) -> list[dict[str, Any]]:
+        await AgentService.get_agent(db, organization_id=organization_id, agent_id=agent_id)
+        sessions = list(
+            (
+                await db.scalars(
+                    select(AgentMemorySession)
+                    .where(
+                        AgentMemorySession.organization_id == organization_id,
+                        AgentMemorySession.agent_id == agent_id,
+                    )
+                    .order_by(AgentMemorySession.last_message_at.desc())
+                    .limit(limit)
+                )
+            ).all()
+        )
+        out: list[dict[str, Any]] = []
+        for sess in sessions:
+            msgs = list(
+                (
+                    await db.scalars(
+                        select(AgentMemoryMessage)
+                        .where(
+                            AgentMemoryMessage.organization_id == organization_id,
+                            AgentMemoryMessage.session_id == sess.id,
+                        )
+                        .order_by(AgentMemoryMessage.created_at.asc())
+                        .limit(50)
+                    )
+                ).all()
+            )
+            out.append(
+                {
+                    "id": sess.id,
+                    "session_key": sess.session_key,
+                    "agent_id": sess.agent_id,
+                    "message_count": sess.message_count,
+                    "last_message_at": sess.last_message_at.isoformat(),
+                    "created_at": sess.created_at.isoformat(),
+                    "messages": [
+                        {
+                            "id": m.id,
+                            "role": m.role,
+                            "content": m.content_redacted,
+                            "execution_id": m.execution_id,
+                            "created_at": m.created_at.isoformat(),
+                        }
+                        for m in msgs
+                    ],
+                }
+            )
+        return out
+
+    @staticmethod
+    async def clear_memory_session(
+        db: AsyncSession,
+        *,
+        ctx: AuthContext,
+        agent_id: str,
+        session_key: str,
+        execution_mode: str,
+    ) -> dict[str, Any]:
+        await AgentService.get_agent(db, organization_id=ctx.organization_id, agent_id=agent_id)
+        sess = (
+            await db.execute(
+                select(AgentMemorySession).where(
+                    AgentMemorySession.organization_id == ctx.organization_id,
+                    AgentMemorySession.agent_id == agent_id,
+                    AgentMemorySession.session_key == session_key.strip(),
+                )
+            )
+        ).scalar_one_or_none()
+        if sess is None:
+            raise NotFoundError("Agent memory session not found in this organization.")
+        deleted_msgs = sess.message_count
+        sess_id = sess.id
+        await db.delete(sess)
+        async with AuditService.org_chain_guard(ctx.organization_id):
+            await AuditService.append_event(
+                db,
+                organization_id=ctx.organization_id,
+                actor_user_id=ctx.user_id,
+                actor_email=ctx.email,
+                action="agent.memory.cleared",
+                resource_type="agent_memory_session",
+                resource_id=sess_id,
+                outcome=AuditOutcome.SUCCESS,
+                request_id=ctx.request_id,
+                execution_mode=execution_mode,
+                metadata={"agent_id": agent_id, "session_key": session_key, "deleted_messages": deleted_msgs},
+            )
+            await db.commit()
+        return {"cleared": True, "session_key": session_key, "deleted_messages": deleted_msgs}

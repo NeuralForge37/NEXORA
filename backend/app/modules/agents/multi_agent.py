@@ -12,6 +12,7 @@ from app.core.config import Settings
 from app.core.database import new_uuid, utcnow
 from app.core.exceptions import ValidationDomainError
 from app.core.rbac import AuthContext
+from app.core.security import AES256GCMEnvelopeCipher
 from app.modules.agents.models import (
     AgentRoleType,
     ExecutionStatus,
@@ -84,6 +85,7 @@ class MultiAgentService:
         ctx: AuthContext,
         payload: MultiAgentRunRequest,
         settings: Settings,
+        vault_cipher: AES256GCMEnvelopeCipher | None = None,
     ) -> MultiAgentRunResponse:
         coordinator = await AgentService.get_agent(
             db, organization_id=ctx.organization_id, agent_id=payload.coordinator_agent_id
@@ -189,6 +191,7 @@ class MultiAgentService:
                 payload=AgentRunRequest(input_text=subtask_prompt, workspace_id=effective_ws),
                 settings=settings,
                 output_schema_override="specialist_report",
+                vault_cipher=vault_cipher,
             )
             report = spec_exec.structured_output_json or {}
             specialist_summaries.append(
@@ -225,6 +228,7 @@ class MultiAgentService:
             payload=AgentRunRequest(input_text=synthesis_input, workspace_id=effective_ws),
             settings=settings,
             output_schema_override="generic_answer",
+            vault_cipher=vault_cipher,
         )
         coord_structured = coord_exec.structured_output_json or {}
         if coord_structured.get("limitations"):

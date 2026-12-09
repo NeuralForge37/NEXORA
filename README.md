@@ -1,66 +1,74 @@
-# NEXORA — AI Business Automation & Agent Operations Platform
+# NEXORA — AI Business Automation, Security & Reliability Platform
 
-**NEXORA**, şirketlerin iş süreçlerini, yapay zekâ ajanlarını, otomasyon iş akışlarını, iletişim kanallarını, doküman bilgisini (RAG), MCP araç erişimlerini ve insan onaylı (Human-in-the-Loop) operasyonlarını tek bir modüler mimariden yönetmesini sağlayan kurumsal AI operasyon platformudur.
+**NEXORA**, şirketlerin CRM, iş operasyonları, yapay zekâ ajanları, doküman bilgisi (RAG), MCP araç yönetişimi, iş akışı otomasyonu, iletişim kanalları (WhatsApp/Voice/Bildirim), merkezi insan onayı (Human-in-the-Loop), dahili güvenlik testleri, dayanıklılık/DLQ, gözlemlenebilirlik ve **AI Reliability Lab (Modül 28)** değerlendirmelerini tek bir modüler monolit mimaride yönetmesini sağlayan kurumsal AI operasyon platformudur.
 
-> **Dürüstlük İlkesi:** NEXORA'da hiçbir sahte entegrasyon "gerçek canlı bağlantı" gibi gösterilmez. Tüm harici entegrasyonlar açıkça `SIMULATION`, `SANDBOX` veya `LIVE` modunda çalışır ve etiketlenir.
-
----
-
-## Temel Mimari Özellikler
-
-- **Modüler Monolit Mimari:** 8 GB RAM donanım kısıtı gözetilerek mikroservis karmaşası yerine net sınırları olan Modüler Monolit (`FastAPI + SQLAlchemy 2.x + PostgreSQL/pgvector` ve `React + TypeScript + Vite`).
-- **28 Entegre Modül:** Business Management (4), AI Intelligence (5), Automation & Communication (4), Security & Platform Operations (14) ve Modül 28 (`NEXORA AI Reliability Lab` RL-1/RL-2/RL-3 + CLI).
-- **Güvenlik Tasarımda (Security by Design):** Tenant izolasyonu, RBAC, Argon2id kimlik doğrulama, Secrets Vault (envelope encryption), SSRF koruması, Prompt Injection savunması, Tool Risk Matrisi, İnsan Onayı (HITL) kapıları ve değiştirilemez (append-only) Audit Trail.
-- **Değiştirilebilir AI & Vektör Katmanı:** Resmi `google-genai` SDK adaptörü (eski `google-generativeai` yerine), `LLMProvider` soyutlaması ve `PgVectorStore` + `SQLiteVectorStore` (sıfır ek RAM gerektiren yerel geliştirme/test yedeği).
-- **30 Beceriyi Doğrulayan Kanıt Mimarisi:** Her beceri kod, test ve doğrulama kanıtıyla [MODULE_REGISTRY.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/MODULE_REGISTRY.md) içinde izlenir.
+> **Dürüstlük İlkesi:** NEXORA'da hiçbir sahte entegrasyon "gerçek canlı bağlantı" gibi gösterilmez. Tüm harici entegrasyonlar ve AI değerlendirme kapıları açıkça `SIMULATION`, `LOCAL`, `SANDBOX`, `LIVE` veya `NOT_TESTED` olarak etiketlenir ve birbirinden ayrılır.
 
 ---
 
-## Doğrulanmış Yerel Ortam Özeti (Aşama 1 Keşfi)
+## Temel Mimari & Ürün Özellikleri
 
-- **İşletim Sistemi / Shell:** Windows 11 AMD64, PowerShell 5.1 (`ExecutionPolicy = Restricted` → `npm.cmd` / `npx.cmd` ve `.venv\Scripts\python.exe` kullanılır).
-- **Donanım:** 8 mantıksal çekirdek, 7.66 GB toplam RAM (~1.21 GB boş), 85.43 GB boş disk alanı.
-- **Araçlar:** Git `2.56.1`, Python `3.15.2` (sistem) + `uv` ile izole Python `3.12.16` backend venv, `uv 0.13.7`, Node.js `v26.13.1`, `npm.cmd 11.20.0`.
-- **Yerelde Kurulu Olmayanlar:** Docker Desktop, PostgreSQL (`psql`), `pnpm`, `gh`. Bu nedenle `core` / `automation` / `observability` kaynak profilleri ve SQLite geliştirme yedeği tasarlanmıştır.
-
-Ayrıntılar için [SYSTEM_DISCOVERY_REPORT.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/docs/architecture/SYSTEM_DISCOVERY_REPORT.md) dosyasına bakın.
+- **Modüler Monolit Mimari:** 8 GB RAM donanım kısıtı gözetilerek mikroservis karmaşası yerine net sınırları olan Modüler Monolit (`FastAPI + SQLAlchemy 2.x + Alembic 0001–0013 + PostgreSQL/pgvector` ve `React 19 + TypeScript + Vite 7`).
+- **28 Entegre Modül & Omnichannel Operasyonlar:** Business Management (Modül 1–4), AI Intelligence (Modül 5–9, kalıcı oturum hafızası & OpenTelemetry W3C/gen_ai.*), Automation & Communication (Modül 10–13, Birleşik Gelen Kutusu, 10 hazır iş akışı şablonu, başarısız adım replay, idempotent zamanlayıcı işçisi), Security & Platform Operations (Modül 14–27, BYOK: Gemini/OpenAI/Anthropic/NVIDIA NIM) ve **Modül 28 (`NEXORA AI Reliability Lab`)**.
+- **Doğrulanmış Canlı Gemini Function Calling (`google-genai 1.75.0`):** Ajan izin listesi kapsamlı fonksiyon bildirimi, `AutomaticFunctionCallingConfig(disable=True)`, `extra="forbid"` argüman doğrulaması, yapılandırılmış çıktı (`generic_answer` / `specialist_report`), insan onay kapısı (`BLOCKED_APPROVAL_REQUIRED`), çapraz çalışma alanı izolasyonu ve hash-zincirli Audit doğrulaması (`LIVE-01–LIVE-07`, `gemini-3.5-flash-lite` ile doğrulandı).
+- **Tam TR / EN Dil Desteği, 5 Tema & Sistem Tanılama:** Kalıcı Türkçe/İngilizce arayüz + backend yerelleştirmesi (`Accept-Language` / `?lang=`), 5 eksiksiz tema (`Premium Dark`, `Neon Future`, `Light Professional`, `Graphite Executive`, `Aurora`), `390x844` mobil uyumluluk ve `/settings` üzerinde canlı Sistem Bilgisi tanılama ekranı.
+- **Güvenlik Tasarımda (Security by Design):** Tenant & çalışma alanı izolasyonu, 7 rollü RBAC, Argon2id + **HttpOnly çerez-zorunlu refresh token** (bellek içi access token, CSRF/Origin koruması, rotation & replay iptali), tek kullanımlık SHA-256 hash'li şifre sıfırlama, AES-256-GCM Secrets Vault, SSRF/DNS-rebinding koruması, CSV formül nötralizasyonu, Prompt Injection sınırları, 6 kademeli MCP Araç Risk Matrisi, öz-onaysız SHA-256 bağlı HITL onayları ve SHA-256 hash-zincirli Audit Trail.
 
 ---
 
-## 12 Aşamalı Geliştirme Durumu
+## Ürün Ekran Görüntüleri (Portföy Vitrini)
 
-| Aşama | Başlık | Durum |
-|---|---|---|
-| 1 | Architecture, Discovery & Foundation | Tamamlandı (`081e600`) |
-| 2 | Platform Foundation | Tamamlandı (`c0a6dc5`) |
-| 3 | Business Management Modules | Tamamlandı (`1127bde`) |
-| 4 | AI Core & Agent Engine | Tamamlandı (`ff79aa4`) |
-| 5 | MCP Gateway | Tamamlandı (`ede925b`) |
-| 6 | Workflow Automation Integrations | Tamamlandı (`9003b5b`) |
-| 7 | Communication Integrations (+ AI Reliability Lab Blueprint) | Tamamlandı (`4e71043`) |
-| 8 | Security Testing Center, Unified Approvals & AI Reliability Lab (RL-1) | Tamamlandı (`041bef9`) |
-| 9 | Reliability & Observability + AI Reliability Lab (RL-2) | Tamamlandı (`7861a2e`) |
-| 10 | Comprehensive E2E Verification, Security Regression & RL-3 | Tamamlandı (`1aa69f7`) |
-| 11 | Documentation & Reusable Integration Library | Tamamlandı (`5c5f4e5`) |
-| 12 | Final Acceptance & Release | Tamamlandı (`0.12.0-stage12` — Yerel Kabul) |
+Tamamı gerçek NEXORA arayüzünden, %100 sentetik ve PII içermeyen demo verisiyle alınmış 12 ürün ekran görüntüsü ve modül açıklamaları için **[docs/screenshots/PORTFOLIO_SHOWCASE.md](docs/screenshots/PORTFOLIO_SHOWCASE.md)** belgesine bakın.
 
-> **Sürüm, Lisans ve Dürüstlük Notu:** Tüm 12 aşama yerel Windows 11 + SQLite (`sqlite_dev_fallback`) + `SIMULATION` ortamında 71/71 backend ve 28/28 frontend testiyle doğrulanmıştır. PostgreSQL 16 + `pgvector` (CI kapsamı) ile harici canlı sağlayıcılar (Gemini API, Meta WhatsApp Cloud, canlı telefon/STT/TTS, uzak MCP sunucuları, canlı n8n/Make/Zapier) yerelde `NOT_TESTED` durumundadır. Depo kökünde proje sahibi tarafından seçilmeden lisans dosyası (`LICENSE`) oluşturulmamıştır; üçüncü parti lisans koşulları (n8n SUL, Meta, MIT, Apache-2.0) [INTEGRATION_STANDARDS.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/INTEGRATION_STANDARDS.md) içinde belgelenmiştir.
+- [Executive Dashboard](docs/screenshots/01_executive_dashboard.png) · [CRM & Pipeline](docs/screenshots/02_crm_sales_pipeline.png) · [AI Agents & Inspector](docs/screenshots/03_ai_agents_inspector.png) · [Workflows](docs/screenshots/04_workflow_automation.png)
+- [RAG Knowledge Base](docs/screenshots/05_rag_knowledge_base.png) · [MCP Gateway](docs/screenshots/06_mcp_gateway_governance.png) · [AI Reliability Lab Release Gate](docs/screenshots/07_ai_reliability_lab_release_gate.png) · [Security Testing Center](docs/screenshots/08_security_testing_center.png)
+- [Audit Trail Hash Chain](docs/screenshots/09_audit_trail_hash_chain.png) · [Human Approval Center](docs/screenshots/10_human_approval_center.png) · [System Settings (EN)](docs/screenshots/11_system_settings_en.png) · [Sistem Ayarları (TR)](docs/screenshots/12_system_settings_tr.png)
+
+---
+
+## Hızlı Kurulum ve Yerel Çalıştırma (Windows 11 / 8 GB RAM)
+
+Ayrıntılı adımlar için **[docs/user-guide/DEVELOPER_GUIDE.md](docs/user-guide/DEVELOPER_GUIDE.md)** belgesine bakın.
+
+- **Yerel Varsayılanlar:** Backend `http://127.0.0.1:8000` (`sqlite_dev_fallback`, `SIMULATION`), Frontend `http://localhost:5173`.
+- **Veritabanı Migration (İlk Kurulum / Güncelleme):** `backend/` içinde `.\.venv\Scripts\python.exe -m alembic upgrade head` (`0001 → 0013_password_reset_tokens`).
+- **PowerShell (`ExecutionPolicy = Restricted`):** `npm.cmd`, `npx.cmd` ve `backend\.venv\Scripts\python.exe` kullanılır; politika gevşetilmez.
+- **Doğrulanmış Ortam:** Windows 11 AMD64, Python `3.12.16` (`uv` izole venv), Node.js, `npm.cmd`.
+
+---
+
+## 12 Aşamalı Geliştirme ve Kabul Durumu
+
+Tüm 12 planlı aşama yerel `main` dalında tamamlanmış (`081e600` → `0d87d13`, `0.12.0-stage12`) ve ardından Gemini Function Calling, Modül 28 Canlı Kabul Paketi (`LIVE-01–LIVE-07`) + Release Gate UI, TR/EN yerelleştirme ve Sistem Bilgisi tanılama ekranı eklenmiştir.
+
+| Alan | Doğrulanmış Durum |
+|---|---|
+| **Backend & Güvenlik Kapıları (SQLite + Alembic `0001–0013`)** | `TESTED` — `ruff` 0, `mypy` 0 (`201` dosya), `bandit` 0, `pip-audit` 0 CVE, auth/hardening/migration/E2E pytest paketleri PASS |
+| **Frontend Testleri & Production Build (React 19 / Vite 7)** | `TESTED` — 17 dosya / 57/57 Vitest PASS, `tsc --noEmit` 0, `eslint` 0, `npm audit --omit=dev` 0 CVE, `vite build` PASS (`342.45 kB` ana paket) |
+| **Auth, Kayıt, Giriş & Şifre Sıfırlama** | `TESTED` — Normal e-posta/parola kaydı/girişi, HttpOnly cookie refresh/rotation, CSRF/Origin koruması ve tek kullanımlık SHA-256 reset token akışı gerçek tarayıcıda doğrulandı. Gerçek SMTP e-posta gönderimi `SMTP_NOT_CONFIGURED` (`NOT_TESTED`) |
+| **Canlı Gemini API (`gemini-3.5-flash-lite`)** | `LIVE_VERIFIED` (`LIVE-01–LIVE-07` sentetik PII-free verilerle doğrulandı) |
+| **Google OAuth 2.0 + PKCE** | PKCE/state/nonce/anti-ATO sözleşme testleri `TESTED`; canlı Google Cloud Client ID/Secret yapılandırılmadığı için canlı callback `NOT_TESTED` |
+| **PostgreSQL 16 + `pgvector` & Redis 7** | Şema (`0001–0013`), Redis Lua rate limiter (`MOCK_TESTED`) ve CI (`.github/workflows/ci.yml`) hazır; yerel Windows'ta canlı PostgreSQL/Redis `NOT_TESTED` |
+| **WhatsApp / Telegram / Gmail / Voice / n8n / Make / Zapier / Remote MCP** | `SIMULATION` / `MOCK_TESTED` / `LOCAL` doğrulandı; gerçek dış sağlayıcılar `NOT_TESTED` (varsayılan kapalı) |
+| **Depo Lisansı (`LICENSE`)** | Proje sahibi onayı bekleniyor — henüz `LICENSE` dosyası oluşturulmadı |
 
 ---
 
 ## Ana Proje Belgeleri
 
-1. [AGENTS.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/AGENTS.md) — Mühendislik kuralları, onay sınırları ve ortam yönetimi
-2. [PROJECT_MASTER_PLAN.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/PROJECT_MASTER_PLAN.md) — Vizyon, kapsam, ücretsiz/ücretli sınırlar ve kabul ölçütleri
-3. [ARCHITECTURE.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/ARCHITECTURE.md) — Modüler monolit mimarisi, veri akışı ve MCP hattı
-4. [DATABASE_DESIGN.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/DATABASE_DESIGN.md) — Multi-tenant ERD, tablolar, pgvector ve migration kuralları
-5. [API_CONTRACTS.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/API_CONTRACTS.md) — REST sözleşmeleri, RFC 7807 hatalar, RBAC ve imzalı webhooklar
-6. [SECURITY_STANDARDS.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/SECURITY_STANDARDS.md) — 20 zorunlu güvenlik kontrolü ve araç risk matrisi
-7. [TESTING_STRATEGY.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/TESTING_STRATEGY.md) — 10 katmanlı test stratejisi ve mod etiketleme kuralları
-8. [MODULE_REGISTRY.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/MODULE_REGISTRY.md) — 27 modülün tam spesifikasyonu ve 30 beceri kanıt matrisi
-9. [INTEGRATION_STANDARDS.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/INTEGRATION_STANDARDS.md) — Adaptör sözleşmesi, lisans/kota analizi ve master prompt kuralları
-10. [PROMPT_ENGINEERING_STANDARDS.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/PROMPT_ENGINEERING_STANDARDS.md) — Prompt kayıt defteri, injection savunması ve değerlendirme
-11. [DEVELOPMENT_ROADMAP.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/DEVELOPMENT_ROADMAP.md) — 12 aşamalı ayrıntılı uygulama yol haritası
-12. [CHANGELOG.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/CHANGELOG.md) — Sürüm ve aşama değişiklik geçmişi
-13. [DEVELOPER_GUIDE.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/docs/user-guide/DEVELOPER_GUIDE.md) — Kurulum, yerel çalıştırma, test/CLI ve geliştirici rehberi
-14. [INTEGRATION_GUIDES.md](file:///C:/Users/Duygunur%20%C3%87ayc%C4%B1/Desktop/NEXORA/docs/integrations/INTEGRATION_GUIDES.md) — 8 desteklenen entegrasyon kılavuzu ve Yeniden Kullanılabilir SDK (`app.modules.integrations.sdk`)
+1. [AGENTS.md](AGENTS.md) — Mühendislik kuralları, onay sınırları ve ortam yönetimi
+2. [PROJECT_MASTER_PLAN.md](PROJECT_MASTER_PLAN.md) — Vizyon, kapsam, ücretsiz/ücretli sınırlar ve kabul ölçütleri
+3. [ARCHITECTURE.md](ARCHITECTURE.md) — Modüler monolit mimarisi, veri akışı ve MCP hattı
+4. [DATABASE_DESIGN.md](DATABASE_DESIGN.md) — Multi-tenant ERD, tablolar, pgvector ve migration kuralları
+5. [API_CONTRACTS.md](API_CONTRACTS.md) — REST sözleşmeleri, RFC 7807 hatalar, RBAC ve imzalı webhooklar
+6. [SECURITY_STANDARDS.md](SECURITY_STANDARDS.md) — 20 zorunlu güvenlik kontrolü ve araç risk matrisi
+7. [TESTING_STRATEGY.md](TESTING_STRATEGY.md) — 10 katmanlı test stratejisi ve mod etiketleme kuralları
+8. [MODULE_REGISTRY.md](MODULE_REGISTRY.md) — 27+1 modül spesifikasyonu ve 30 beceri kanıt matrisi
+9. [INTEGRATION_STANDARDS.md](INTEGRATION_STANDARDS.md) — Adaptör sözleşmesi, lisans/kota analizi ve master prompt kuralları
+10. [PROMPT_ENGINEERING_STANDARDS.md](PROMPT_ENGINEERING_STANDARDS.md) — Prompt kayıt defteri, injection savunması ve değerlendirme
+11. [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) — 12 aşamalı ayrıntılı uygulama yol haritası
+12. [CHANGELOG.md](CHANGELOG.md) — Sürüm ve aşama değişiklik geçmişi
+13. [DEVELOPER_GUIDE.md](docs/user-guide/DEVELOPER_GUIDE.md) — Kurulum, yerel çalıştırma, test/CLI ve sorun giderme rehberi
+14. [INTEGRATION_GUIDES.md](docs/integrations/INTEGRATION_GUIDES.md) — 8 desteklenen entegrasyon kılavuzu ve Yeniden Kullanılabilir SDK (`app.modules.integrations.sdk`)
+15. [PORTFOLIO_SHOWCASE.md](docs/screenshots/PORTFOLIO_SHOWCASE.md) — 12 gerçek ürün ekran görüntüsü ve lisans stratejisi analizi
+16. [COMMERCIAL_READINESS_AND_WEBSITE_PLAN.md](docs/architecture/COMMERCIAL_READINESS_AND_WEBSITE_PLAN.md) — Ticari pilot hazırlık değerlendirmesi ve Stitch/Figma Make web sitesi ekran planı

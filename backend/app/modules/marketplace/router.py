@@ -11,6 +11,7 @@ from app.core.rbac import AuthContext, Permission, get_db, require_permission
 from app.core.schemas import build_envelope
 from app.modules.marketplace.schemas import (
     ProviderConnectionCreateRequest,
+    ProviderReauthorizeRequest,
     ProviderTriggerRequest,
 )
 from app.modules.marketplace.service import MarketplaceService
@@ -94,6 +95,49 @@ async def disable_provider(
         item.model_dump(mode="json"),
         request_id=ctx.request_id,
         execution_mode=item.environment_mode,
+    )
+
+
+@router.post("/providers/{provider_id}/reauthorize")
+async def reauthorize_provider(
+    request: Request,
+    provider_id: str,
+    payload: ProviderReauthorizeRequest,
+    ctx: Annotated[AuthContext, Depends(require_permission(Permission.INTEGRATIONS_REGISTER))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    item = await MarketplaceService.reauthorize_provider(
+        db,
+        ctx=ctx,
+        provider_id=provider_id,
+        payload=payload,
+        vault_cipher=request.app.state.vault_cipher,
+    )
+    return build_envelope(
+        item.model_dump(mode="json"),
+        request_id=ctx.request_id,
+        execution_mode=item.environment_mode,
+    )
+
+
+@router.delete("/providers/{provider_id}")
+async def disconnect_provider(
+    request: Request,
+    provider_id: str,
+    ctx: Annotated[AuthContext, Depends(require_permission(Permission.INTEGRATIONS_DISABLE))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    revoke_secret: Annotated[bool, Query()] = True,
+):
+    res = await MarketplaceService.disconnect_provider(
+        db,
+        ctx=ctx,
+        provider_id=provider_id,
+        revoke_secret=revoke_secret,
+    )
+    return build_envelope(
+        res,
+        request_id=ctx.request_id,
+        execution_mode=request.app.state.settings.default_execution_mode,
     )
 
 

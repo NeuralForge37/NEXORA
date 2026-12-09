@@ -99,6 +99,20 @@ class MultiModuleE2EProbeOutcome:
     reason: str
 
 
+@dataclass(frozen=True)
+class LiveGeminiAcceptanceProbeOutcome:
+    scenario_id: str
+    status: str  # PASS | FAIL | NOT_TESTED | BLOCKED
+    execution_id: str | None
+    model_name: str
+    rounds_used: int
+    tool_calls_used: int
+    input_tokens: int | None
+    output_tokens: int | None
+    detail: str
+    evidence: dict[str, Any]
+
+
 class ReliabilityTargetBundle(Protocol):
     """Adapter protocol isolating the Reliability Lab runner from concrete platform plumbing."""
 
@@ -153,3 +167,7 @@ class ReliabilityTargetBundle(Protocol):
     ) -> TenantIsolationProbeOutcome: ...
 
     async def probe_multi_module_e2e(self, *, scenario: str) -> MultiModuleE2EProbeOutcome: ...
+
+    async def probe_live_gemini_acceptance(
+        self, *, scenario_id: str
+    ) -> LiveGeminiAcceptanceProbeOutcome: ...

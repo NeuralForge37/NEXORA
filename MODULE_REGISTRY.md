@@ -378,53 +378,53 @@ flowchart LR
 9. **Test Senaryoları:** Bağlayıcı yapılandırma, Vault referanssız `LIVE` mod engelleme, sağlık testi.
 10. **Tamamlanma Kriterleri:** Tüm desteklenen bağlayıcılar gerçek adaptörlerle eşleşir ve modunu dürüstçe gösterir.
 
-### Modül 28: NEXORA AI Reliability Lab *(Planlanan Birinci Sınıf Modül — Aşama 7 Mimari Kararı, Hedef Aşama: 8–10)*
-1. **Amacı ve Kullanıcı Senaryoları:** NEXORA'nın AI İş Otomasyonu, Güvenlik ve Güvenilirlik Platformu vizyonu doğrultusunda; AI ajan güvenilirliği, model çıktı kalitesi, halüsinasyon/kaynak bağlılığı (groundedness), prompt injection direnci, yetkisiz araç çalıştırma engelleme, veri sızıntısı (PII/Vault/çapraz tenant), iş akışı hata/kurtarma, entegrasyon kararlılığı, gecikme/token/maliyet regresyonu ve kanıta dayalı değerlendirme raporlarının sistematik olarak üretilmesi.
-2. **Frontend Ekranları *(Planlanan)*:** `ReliabilityLabPage` (Senaryo Koşucusu, Regresyon Fark Matrisi, Kanıt Raporu Görüntüleyici & Dışa Aktarım).
-3. **Backend Servisleri *(Planlanan, Bağımsız Yeniden Kullanılabilir Çekirdek)*:** `ReliabilityScenarioRunner`, `ReliabilityScorerRegistry`, `EvidenceReportBuilder` (yalnızca tip güvenli `Protocol` arayüzlerine bağımlı) + `targets/` altında ince NEXORA modül adaptörleri.
-4. **API Endpointleri *(Planlanan)*:** `CRUD /api/v1/reliability-lab/suites`, `POST /api/v1/reliability-lab/runs`, `GET /api/v1/reliability-lab/runs/{id}/report`, `POST /api/v1/reliability-lab/compare`.
-5. **Veritabanı Tabloları *(Planlanan)*:** `reliability_suites`, `reliability_runs`, `reliability_findings`, `reliability_reports`.
-6. **Yetkilendirme Kuralları:** `reliability_lab:read`, `reliability_lab:run` (`SIMULATION` varsayılan); `reliability_lab:run_external` (`SANDBOX`/`LIVE` için açık yönetici onayı gerekir).
-7. **Bağımlı Modüller & Entegrasyon Noktaları:** 5 (AI Agent Engine), 6 (RAG Knowledge), 7 (Prompt Studio), 8 (AI Evaluation), 9 (MCP Gateway), 10 (Workflow Center), 11/12/20 (Communication Hub), 13 (API/Webhook Hub), 18 (Audit Trail), 22 (Security Testing), 25 (Business Intelligence).
-8. **Hata Yönetimi:** Tüm test koşuları varsayılan `SIMULATION` yalıtımında çalışır, tenant iş verilerini değiştirmez; her rapor `SIMULATION`/`SANDBOX`/`LIVE` etiketi ve veri seti hash'i taşır.
-9. **Test Senaryoları:** Prompt injection paketi, MCP yetkisiz araç & onay replay testi, PII/secret sızıntı taraması, iş akışı hata/idempotency fırtınası ve regresyon kapısı eşik testi.
-10. **Tamamlanma Kriterleri:** Ayrıntılı mimari sınırlar, faz planı ve kabul kriterleri `docs/architecture/NEXORA_AI_RELIABILITY_LAB_BLUEPRINT.md` belgesinde tanımlanmıştır.
+### Modül 28: NEXORA AI Reliability Lab *(Uygulandı ve Doğrulandı — RL-1 / RL-2 / RL-3 + Live Gemini Gate + Hardened CLI)*
+1. **Amacı ve Kullanıcı Senaryoları:** NEXORA'nın AI İş Otomasyonu, Güvenlik ve Güvenilirlik Platformu vizyonu doğrultusunda; AI ajan güvenilirliği, halüsinasyon/kaynak bağlılığı (groundedness), prompt injection direnci, yetkisiz araç çalıştırma engelleme, veri sızıntısı (PII/Vault/çapraz tenant), iş akışı hata/kurtarma, gecikme/token/maliyet regresyonu, izole chaos probları, canlı Gemini Function Calling (`LIVE-01–LIVE-07`) doğrulaması ve SHA-256 kanıt raporlarının üretilmesi.
+2. **Frontend Ekranları:** `ReliabilityLabPage` (`frontend/src/modules/reliability_lab/ReliabilityLabPage.tsx` — Release Gate Özeti [SIMULATION vs LIVE ayrımı], Senaryo Koşucusu, Regresyon Fark Matrisi, Tarihsel Trendler ve SHA-256 Kanıt Raporu Görüntüleyici).
+3. **Backend Servisleri:** `ReliabilityRunner`, `NexoraSimulationTargetBundle`, `NexoraLiveGeminiTargetBundle`, `ReliabilityLabService`, `build_reliability_evidence_report`, `compute_regression_diff` + sertleştirilmiş CLI (`app.modules.reliability_lab.cli`).
+4. **API Endpointleri:** `GET/POST /api/v1/reliability-lab/suites`, `GET/POST /api/v1/reliability-lab/runs`, `GET /runs/{id}`, `GET /runs/{id}/report`, `POST /compare`, `GET /trends`, `GET /release-gate`.
+5. **Veritabanı Tabloları:** `reliability_suites`, `reliability_runs`, `reliability_case_results`, `reliability_reports` (Alembic `0007` & `0008`).
+6. **Yetkilendirme Kuralları:** `reliability_lab:read`, `reliability_lab:run`, `reliability_lab:manage`; `LIVE` yalnızca `rl-gemini-live-acceptance` paketi ve açık `GEMINI_API_KEY` yapılandırmasıyla izinlidir, çevrimdışı `SIMULATION` kapısına asla karıştırılmaz.
+7. **Bağımlı Modüller & Entegrasyon Noktaları:** 5, 6, 7, 8, 9, 10, 11/12/20, 13, 16, 17, 18, 21, 22, 25.
+8. **Hata Yönetimi:** Çevrimdışı koşular varsayılan `SIMULATION` yalıtımında çalışır; `LIVE` Gemini koşuları gerçek tenant verisine dokunmayan izole geçici in-memory SQLite DB + sentetik PII-free fikstür kullanır ve `429 RESOURCE_EXHAUSTED` durumunda dürüstçe `NOT_TESTED`/`BLOCKED` raporlar.
+9. **Test Senaryoları:** `test_reliability_lab.py`, `test_reliability_lab_rl2.py`, `test_reliability_lab_live_and_system.py`, `test_stage10_e2e_platform.py`, `test_stage10_security_and_cli.py`, `productReadiness.test.tsx`.
+10. **Tamamlanma Kriterleri:** `docs/architecture/NEXORA_AI_RELIABILITY_LAB_BLUEPRINT.md` kapsamı RL-1/RL-2/RL-3 + Live Gemini Gate + CLI ile doğrulanmıştır.
 
 ---
 
-## 30 CV & İş Başvurusu Beceri Kanıtı Matrisi
+## 30 CV & İş Başvurusu Beceri Kanıtı Matrisi (Güncel Doğrulanmış Durum)
 
-> **Dürüstlük Notu:** Aşama 2 ve Aşama 3 kapsamında gerçek olarak uygulanıp test edilen beceriler `Doğrulandı (SQLite)` veya `Kısmen Doğrulandı` olarak işaretlenmiştir; henüz kodlanmayan beceriler `Planlandı` olarak kalır.
+> **Dürüstlük Notu:** Her beceri gerçek kod, dosya ve çalıştırılan test kanıtına göre `LIVE_VERIFIED`, `TESTED`, `IMPLEMENTED`, `PARTIAL`, `NOT_TESTED` veya `MISSING` olarak sınıflandırılmıştır. Doğrulanmayan hiçbir dış entegrasyon `LIVE_VERIFIED` işaretlenmemiştir.
 
-| # | Beceri | İlgili Modül(ler) | Üretilecek Uygulama Kanıtı | Doğrulama Testi | Hedef Aşama | Durum |
-|---|---|---|---|---|---|---|
-| 1 | n8n | 10, 27 | `n8n` webhook & REST adaptörü + örnek workflow JSON | E2E Workflow 2 + Sandbox/Sim testi | 6 | Planlandı |
-| 2 | Make | 10, 27 | `MakeAdapter` + 1.000 kredi kota takibi | Integration + Contract testi | 6 | Planlandı |
-| 3 | Zapier | 10, 27 | `ZapierAdapter` (2 adımlı webhook sözleşmesi) | Integration + Contract testi | 6 | Planlandı |
-| 4 | REST API | Tümü (1–27) | FastAPI `/api/v1` + OpenAPI 3.1 + RFC 7807 | 24 backend pytest (Aşama 2–3) | 2–10 | Kısmen Doğrulandı (Aşama 2–3) |
-| 5 | Webhooks | 11, 13 | HMAC-SHA256 gelen/giden webhook merkezi + SSRF koruması | Webhook imza & replay testleri | 6–7 | Planlandı |
-| 6 | JSON Validation & Transformation | 5, 7, 10, 19 | Pydantic v2 şemaları + CSV sütun eşleme ve doğrulama | `test_health_and_validation`, `test_data_management` | 2–4 | Kısmen Doğrulandı (Aşama 2–3) |
-| 7 | Postman | 13, 24 | `postman/` koleksiyonu + ortam şablonu | Postman/Contract doğrulaması | 10 | Planlandı |
-| 8 | WhatsApp Business API | 11 | `WhatsAppCloudAdapter` + Meta `X-Hub-Signature-256` | E2E Workflow 1 (`SIMULATION`/Meta Sandbox) | 7 | Planlandı |
-| 9 | CRM Integration | 2, 10, 11 | CRM servisleri (`crm_*`), lead dönüşümü ve pipeline | `test_crm.py`, `test_stage3_e2e_integration.py` | 3, 6, 7 | Doğrulandı — Çekirdek CRM (Aşama 3 SQLite) |
-| 10 | Google Workspace API | 10, 27 | Gmail taslak + Google Sheets adaptörü (OAuth PKCE/Vault) | Integration + Workflow 2 E2E | 6 | Planlandı |
-| 11 | MCP | 9 | Resmi `modelcontextprotocol/python-sdk` sunucu & Gateway | Workflow 4 E2E + izin/HITL testi | 5 | Planlandı |
-| 12 | SQL | Tümü (1–27) | SQLAlchemy 2.x + Alembic (`0001`, `0002`) + SQL agregatları | `test_migrations.py`, `test_dashboard_and_reports.py` | 2–9 | Kısmen Doğrulandı (SQLite; Postgres CI'da) |
-| 13 | JavaScript | Frontend (1–27) | React + TypeScript + Vite SPA (10 ekran) | `tsc`, `eslint`, `vitest` (5/5), `vite build` | 2–10 | Kısmen Doğrulandı (Aşama 2–3) |
-| 14 | RAG | 6 | Chunking, embedding, pgvector/SQLite arama, kaynak atıfı | Workflow 3 E2E + Faithfulness eval | 4 | Planlandı |
-| 15 | AI Agents & Orchestration | 5 | Tekli & Multi-Agent Supervisor/Specialist motoru | Workflow 5 E2E + adım izleme testi | 4 | Planlandı |
-| 16 | Prompt Engineering | 7 | Sürümlü prompt kayıt defteri + delimiter şablonları | Prompt rendering + eval terfi kapısı | 4 | Planlandı |
-| 17 | AI Evaluation | 8 | Golden dataset değerlendirici & regresyon skoru | Eval suite (`pytest -m evaluation`) | 4 | Planlandı |
-| 18 | AI Guardrails | 5, 7, 22 | Prompt injection tarayıcı, şema & PII filtresi | Adversarial injection test seti | 4, 8 | Planlandı |
-| 19 | Human-in-the-Loop | 16, 9, 10, 11 | Onay kuyruğu, öz-onay yasağı, TTL, devam ettirme | HITL yarış/onay/red E2E testleri | 2, 5, 8 | Planlandı |
-| 20 | Error Handling | 17 | RFC 7807 hata yönetimi + transactional import rollback | `test_health_and_validation`, `test_data_management` | 9 | Kısmen Doğrulandı (Aşama 2–3) |
-| 21 | Logging & Audit Trail | 18 | JSON logger + secret redaction + hash-zincirli audit | `test_audit.py`, `test_stage3_e2e_integration.py` | 2, 9 | Doğrulandı — Çekirdek (Aşama 2–3 SQLite) |
-| 22 | Authentication & OAuth | 14, 15 | Argon2id, JWT rotation/replay, RBAC, AES-256-GCM Vault | `test_auth_and_rbac.py`, `test_vault.py` | 2, 6 | Doğrulandı — Auth/RBAC/Vault (Aşama 2–3) |
-| 23 | Docker | 23 | Çok profilli `Dockerfile` & `docker-compose.yml` | Container build + sağlık testi (CI/opt-in) | 2, 12 | Planlandı |
-| 24 | Cloud Deployment | 23 | GitHub Actions CI (`ci.yml`) & dağıtım rehberleri | `ci.yml` YAML doğrulaması | 2, 12 | Kısmen Doğrulandı (CI YAML) |
-| 25 | Monitoring & Observability | 21 | `/health/live`, `/health/ready`, `X-Request-ID` | `test_health_and_validation.py` | 9 | Kısmen Doğrulandı (Aşama 2) |
-| 26 | Voice AI | 12 | Ses oturumu backend'i + Web Speech/Simülasyon konsolu | Voice session API + UI testi | 7 | Planlandı |
-| 27 | CRM/ERP Integration | 2, 3, 19 | CRM + Business Ops + güvenli CSV içe/dışa aktarım | `test_crm`, `test_operations`, `test_data_management` | 3 | Doğrulandı (Aşama 3 SQLite) |
-| 28 | Business Process Mapping | 3, 10 | Kontrollü görev iş akışı + satış pipeline durum makinesi | `test_crm`, `test_operations` | 3, 6 | Doğrulandı — Aşama 3 Akışları (SQLite) |
-| 29 | Technical Documentation | 24 + Kök Belgeler | 12 kök belge, dağıtım rehberleri, `docs/prompt-library/` | Doğrulandı (Aşama 1–3) | 1, 11 | Kısmen Doğrulandı (Aşama 1–3) |
-| 30 | AI Adoption & Training | 26 | Uygulama içi eğitim modülleri & benimseme ölçümü | Training progress & metrik testleri | 11 | Planlandı |
+| # | Beceri | İlgili Modül(ler) | Gerçek Kod & Dosya Kanıtı | Doğrulama Testi | Durum |
+|---|---|---|---|---|---|
+| 1 | n8n | 10, 27 | `backend/app/modules/marketplace/adapters.py` (`N8nAdapter`, SUL uyumlu) | `test_marketplace_and_adapters.py` (`SIMULATION`; harici n8n `NOT_TESTED`) | `TESTED` |
+| 2 | Make | 10, 27 | `backend/app/modules/marketplace/adapters.py` (`MakeAdapter`) | `test_marketplace_and_adapters.py` (`SIMULATION`; canlı Make `NOT_TESTED`) | `TESTED` |
+| 3 | Zapier | 10, 27 | `backend/app/modules/marketplace/adapters.py` (`ZapierAdapter` Catch Hook) | `test_marketplace_and_adapters.py` (`SIMULATION`; canlı Zapier `NOT_TESTED`) | `TESTED` |
+| 4 | REST API | Tümü (1–28) | `backend/app/main.py` (28 router, `/api/v1`, RFC 7807 `exceptions.py`) | `test_health_and_validation.py` + 80/80 backend pytest (tek çalıştırma) | `TESTED` |
+| 5 | Webhooks | 11, 13 | `backend/app/modules/integrations/` (HMAC-SHA256, ±300s replay, idempotency, SSRF) | `test_integrations_and_webhooks.py`, `test_integration_sdk.py` | `TESTED` |
+| 6 | JSON Validation & Transformation | 5, 7, 10, 19 | Pydantic v2, `extra="forbid"` araç argümanları, `sanitize_json_schema_for_gemini`, CSV eşleme | `test_gemini_function_calling.py`, `test_data_management.py`, `LIVE-05` | `LIVE_VERIFIED` |
+| 7 | Postman | 13, 24 | `postman/NEXORA_API_v1.postman_collection.json` + `NEXORA_Local.postman_environment.json` (OpenAPI 3.1 senkronize, sıfır sır) | `test_modules_23_24_26.py` + CI JSON doğrulaması | `TESTED` |
+| 8 | WhatsApp Business API | 11 | `backend/app/modules/whatsapp/` (`MetaWhatsAppCloudAdapter`, HMAC, 24s pencere, `STOP`, HITL) | `test_whatsapp_hub.py`, `test_stage7_e2e_communication.py` (`SIMULATION`; canlı Meta `NOT_TESTED`) | `TESTED` |
+| 9 | CRM Integration | 2, 10, 11 | `backend/app/modules/crm/`, `frontend/src/modules/crm/CRMPage.tsx` | `test_crm.py`, `test_stage3_e2e_integration.py`, `LIVE-02/05/07` | `LIVE_VERIFIED` |
+| 10 | Google Workspace API | 10, 27 | `marketplace/catalog.py` içinde `PLANNED` kayıtlı; OAuth/Gmail/Sheets adaptörü kodlanmadı | — | `MISSING` |
+| 11 | MCP | 9 | `backend/app/modules/mcp_gateway/` (`mcp==2.3.0`, 6-kademeli risk, `LOCAL_ONLY` sunucu) | `test_mcp_security_and_policy.py`, `test_mcp_outbound_server.py`, `test_stage5_e2e_acceptance.py` (uzak MCP `NOT_TESTED`) | `TESTED` |
+| 12 | SQL | Tümü | SQLAlchemy 2.x async + Alembic `0001`–`0009` | `test_migrations.py`, `test_dashboard_and_reports.py`, `test_modules_23_24_26.py` (SQLite PASS; PostgreSQL 16 yerelde `NOT_TESTED`, CI'da tanımlı) | `PARTIAL` |
+| 13 | JavaScript | Frontend | `frontend/src/` (React 19 + TS + Vite 7, 30 ekran, TR/EN i18n) | `tsc`, `eslint`, hedefli 12/12 + önceki 23/23 (toplam 35 Vitest testi), `vite build` | `TESTED` |
+| 14 | RAG | 6 | `backend/app/modules/rag/` (chunking, `SQLiteVectorStore`/`PgVectorStore`, injection sınırı, atıf) | `test_rag.py`, `test_stage4_e2e_acceptance.py`, `LIVE-04` (`pgvector` yerelde `NOT_TESTED`) | `LIVE_VERIFIED` |
+| 15 | AI Agents & Orchestration | 5 | `backend/app/modules/agents/` (`SimulationLLMProvider`, `GeminiLLMProvider`, native FC, Multi-Agent) | `test_agents.py`, `test_gemini_function_calling.py`, `LIVE-01–LIVE-07` (`gemini-3.5-flash-lite`) | `LIVE_VERIFIED` |
+| 16 | Prompt Engineering | 7 | `backend/app/modules/prompts/`, `docs/prompt-library/PROMPT-001..024` | `test_prompts.py`, `test_stage4_e2e_acceptance.py` | `TESTED` |
+| 17 | AI Evaluation | 8, 28 | `backend/app/modules/evaluations/` + `backend/app/modules/reliability_lab/` (RL-1/2/3 + Live Gate + CLI) | `test_evaluations.py`, `test_reliability_lab*.py`, `test_stage10_security_and_cli.py` | `TESTED` |
+| 18 | AI Guardrails | 5, 6, 7, 22 | Injection tarayıcı, `extra="forbid"`, allowlist, limitler, PII maskeleme, `security_testing/` | `test_agents.py`, `test_gemini_function_calling.py`, `test_security_testing.py`, `LIVE-06/07` | `LIVE_VERIFIED` |
+| 19 | Human-in-the-Loop | 16, 9, 10, 11 | `backend/app/modules/approvals/` (öz-onay `403`, SHA-256 bağlama, TTL, replay `409`) | `test_unified_approvals.py`, `test_stage10_e2e_platform.py`, `LIVE-06` | `LIVE_VERIFIED` |
+| 20 | Error Handling | 17 | RFC 7807 + `backend/app/modules/reliability/` (retry/backoff, circuit breaker, DLQ) | `test_health_and_validation.py`, `test_reliability_and_dlq.py` | `TESTED` |
+| 21 | Logging & Audit Trail | 18 | `backend/app/core/logging.py`, `backend/app/modules/audit/` (SHA-256 hash zinciri) | `test_audit.py`, `test_stage10_e2e_platform.py`, `LIVE-07` (`valid: true`) | `LIVE_VERIFIED` |
+| 22 | Authentication & OAuth | 14, 15 | `auth/` (Argon2id, JWT rotation/replay, 7-rol RBAC) + `vault/` (AES-256-GCM); 3. parti OAuth yok | `test_auth_and_rbac.py`, `test_vault.py` | `PARTIAL` |
+| 23 | Docker | 23 | `infra/backend.Dockerfile`, `infra/frontend.Dockerfile`, `infra/docker-compose.yml` (`core`/`scaling`/`automation`) + CI `infra-and-postman-checks` | CI Docker build yapılandırıldı; yerel Windows'ta Docker Desktop olmadığı için `NOT_TESTED` | `PARTIAL` |
+| 24 | Cloud Deployment | 23 | `.github/workflows/ci.yml` + `docs/deployment/` kılavuzları; canlı bulut dağıtımı yapılmadı | CI YAML doğrulandı; canlı dağıtım `NOT_TESTED` | `PARTIAL` |
+| 25 | Monitoring & Observability | 21, 23 | `observability/` (p50/p95/p99 ≥5 örnek, token/maliyet kaynağı) + `system/router.py` (`/health/*`, `/system/environment`) | `test_observability_and_bi.py`, `test_reliability_lab_live_and_system.py` | `TESTED` |
+| 26 | Voice AI | 12 | `backend/app/modules/voice/` (rıza `403`, güvenli ses yükleme, PII redaksiyon, simülasyon STT/TTS) | `test_voice_ops.py`, `test_stage7_e2e_communication.py` (`SIMULATION`; canlı PSTN/STT `NOT_TESTED`) | `TESTED` |
+| 27 | CRM/ERP Integration | 2, 3, 19, 13 | Yerleşik CRM/Ops + CSV import/export + Genel REST bağlayıcı; özel SAP/NetSuite/Odoo adaptörü yok | `test_crm.py`, `test_operations.py`, `test_data_management.py`, `test_integrations_and_webhooks.py` | `PARTIAL` |
+| 28 | Business Process Mapping | 3, 10 | `operations/` durum geçişleri + `workflows/` döngü-denetimli deterministik iş akışı motoru | `test_operations.py`, `test_workflows.py`, `test_stage6_e2e_acceptance.py` | `TESTED` |
+| 29 | Technical Documentation | 24 + Kök | 17 belge + 24 prompt spec + 12 ekran görüntülü portföy + uygulama içi `/api/v1/docs-hub/articles` & `/api/v1/onboarding/checklist` (`DocsOnboardingPage.tsx`) | `test_modules_23_24_26.py`, `modules23_24_26.test.tsx` | `TESTED` |
+| 30 | AI Adoption & Training | 26 | `backend/app/modules/training/` (`training_modules`, `adoption_progress`, departman benimseme API) + `TrainingAcademyPage.tsx` | `test_modules_23_24_26.py`, `modules23_24_26.test.tsx` | `TESTED` |

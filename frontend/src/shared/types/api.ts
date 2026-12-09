@@ -29,7 +29,6 @@ export interface ApiEnvelope<T> {
 
 export interface TokenPair {
   access_token: string;
-  refresh_token: string;
   token_type: string;
   expires_in_seconds: number;
 }
@@ -47,6 +46,11 @@ export interface AuthMe {
   email: string;
   full_name: string;
   status: string;
+  account_tier?: string;
+  auth_provider?: string;
+  email_verified?: boolean;
+  is_platform_owner?: boolean;
+  is_beta_user?: boolean;
   active_organization: OrganizationSummary;
   organizations: OrganizationSummary[];
   permissions: string[];
@@ -160,13 +164,103 @@ export interface CapabilityItem {
 export interface EnvironmentInfo {
   app_name: string;
   app_version: string;
+  build_id?: string;
   app_env: string;
   execution_mode: ExecutionMode;
   database_backend: string;
+  database_connected?: boolean;
+  backend_health?: "HEALTHY" | "DEGRADED" | "UNREACHABLE" | string;
+  backend_host?: string;
+  backend_port?: number;
+  api_base_url?: string;
+  local_frontend_url?: string;
   vault_algorithm: string;
   vault_key_version: string;
   rate_limiter_mode: string;
   cors_origins_count: number;
+  llm_provider?: string;
+  active_ai_provider?: string;
+  active_ai_model?: string;
+  gemini_configured?: boolean;
+  gemini_mode?: string;
+  vector_store_backend?: string;
+}
+
+export interface FeatureFlagItem {
+  id: string;
+  flag_key: string;
+  label: string;
+  description: string;
+  is_enabled: boolean;
+  environment_scope: string;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface DocArticleItem {
+  slug: string;
+  title: string;
+  category: string;
+  audience: string;
+  summary: string;
+  doc_ref: string;
+  body_markdown: string;
+}
+
+export interface OnboardingStepItem {
+  id: string;
+  step_key: string;
+  title: string;
+  category: string;
+  description: string;
+  route_path: string;
+  is_completed: boolean;
+  completed_by: string | null;
+  completed_at: string | null;
+  notes: string;
+  sort_order: number;
+}
+
+export interface OnboardingChecklistSummary {
+  total_steps: number;
+  completed_steps: number;
+  completion_pct: number;
+  items: OnboardingStepItem[];
+}
+
+export interface TrainingModuleItem {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  difficulty: string;
+  estimated_minutes: number;
+  summary: string;
+  content_markdown: string;
+  key_takeaways: string[];
+  is_mandatory: boolean;
+  is_builtin: boolean;
+  user_status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED" | string;
+  user_score_pct: number;
+  user_department: string | null;
+  user_completed_at: string | null;
+}
+
+export interface AdoptionSummaryData {
+  organization_id: string;
+  active_members: number;
+  total_modules: number;
+  mandatory_modules: number;
+  user_completed_modules: number;
+  user_completion_pct: number;
+  user_mandatory_completed: number;
+  org_adoption_pct: number;
+  departments: Array<{
+    department: string;
+    active_learners: number;
+    completed_modules: number;
+    adoption_pct: number;
+  }>;
 }
 
 // ---- Stage 3 Business Management Types ----
@@ -1357,6 +1451,43 @@ export interface ReliabilityTrendsData {
   points: ReliabilityTrendPoint[];
 }
 
+export interface ReliabilityReleaseGateSuiteStatus {
+  suite_slug: string;
+  suite_name?: string;
+  status: string;
+  executed: boolean;
+  run_id: string | null;
+  report_sha256: string | null;
+  overall_score: number | null;
+  pass_rate: number | null;
+  not_tested_cases?: number;
+  release_recommendation: string;
+  execution_mode?: string;
+  provider_label?: string;
+  app_version?: string | null;
+  completed_at?: string | null;
+}
+
+export interface ReliabilityLiveGateSummary {
+  execution_mode: "LIVE";
+  provider_configured: boolean;
+  configured_model: string | null;
+  decision: string;
+  suites: ReliabilityReleaseGateSuiteStatus[];
+}
+
+export interface ReliabilityReleaseGateSummary {
+  organization_id: string;
+  app_version?: string;
+  execution_mode: string;
+  decision: string;
+  total_required_suites: number;
+  executed_suites: number;
+  not_tested_suites: number;
+  suites: ReliabilityReleaseGateSuiteStatus[];
+  live_provider_gate?: ReliabilityLiveGateSummary;
+}
+
 export interface ReliabilityOverview {
   dlq_by_status: Record<string, number>;
   circuit_breakers_by_state: Record<string, number>;
@@ -1543,4 +1674,279 @@ export interface ObservabilitySummaryData {
     provenance: string;
   };
   metric_classification_legend: Record<string, string>;
+}
+
+export interface GoogleOAuthStatus {
+  provider: string;
+  configured: boolean;
+  beta_mode_enabled: boolean;
+  redirect_uri: string;
+  pkce_required: boolean;
+  state_and_nonce_enforced: boolean;
+  verification_status: string;
+}
+
+export interface BYOKProviderDescriptor {
+  provider: string;
+  display_name: string;
+  support_status: string;
+  supported_models: string[];
+  default_model: string | null;
+  requires_api_key: boolean;
+  default_base_url?: string | null;
+  supports_custom_base_url?: boolean;
+  supports_custom_model_id?: boolean;
+  supports_tool_calling?: boolean;
+  supports_structured_output?: boolean;
+  supports_streaming?: boolean;
+  supports_multimodal?: boolean;
+  context_window_hint?: string;
+  notes: string;
+}
+
+export interface BYOKCredentialItem {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  provider: string;
+  label: string;
+  model_name: string;
+  base_url?: string | null;
+  masked_preview: string;
+  status: string;
+  is_default: boolean;
+  last_tested_at: string | null;
+  last_test_status: string | null;
+  last_test_message: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BYOKTestResult {
+  credential_id: string;
+  provider: string;
+  model_name: string;
+  ok: boolean;
+  test_status: string;
+  message: string;
+  tested_at: string;
+}
+
+export interface QuotaMetricStatus {
+  metric_key: string;
+  user_used_today: number;
+  user_daily_limit: number | null;
+  org_used_today: number;
+  org_daily_limit: number | null;
+  exempt: boolean;
+}
+
+export interface UserUsageSummary {
+  usage_date: string;
+  account_tier: string;
+  is_platform_owner: boolean;
+  beta_quotas_enforced: boolean;
+  active_concurrent_executions: number;
+  max_concurrent_executions: number | null;
+  physical_safety_limits: Record<string, number>;
+  metrics: QuotaMetricStatus[];
+  byok_notice: string;
+}
+
+export interface BetaLimitsConfig {
+  beta_signups_enabled: boolean;
+  max_beta_users: number;
+  max_beta_organizations: number;
+  user_daily_agent_runs: number;
+  org_daily_agent_runs: number;
+  user_daily_workflow_runs: number;
+  org_daily_workflow_runs: number;
+  user_daily_ai_requests: number;
+  max_concurrent_executions: number;
+  max_execution_seconds: number;
+  max_upload_bytes: number;
+  max_workflow_steps: number;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface OwnerAnalyticsData {
+  generated_at: string;
+  privacy_guarantee: string;
+  users_and_orgs: {
+    total_users: number;
+    total_organizations: number;
+    beta_users: number;
+    owner_users: number;
+    daily_active_users: number;
+    monthly_active_users: number;
+    registrations_over_time: Array<{ date: string; count: number }>;
+  };
+  executions: {
+    agent_total: number;
+    agent_succeeded: number;
+    agent_failed: number;
+    workflow_total: number;
+    workflow_succeeded: number;
+    workflow_failed: number;
+    overall_error_rate_pct: number;
+  };
+  ai_usage: {
+    total_input_tokens: number;
+    total_output_tokens: number;
+    total_tokens: number;
+    estimated_live_api_cost_usd: number;
+    cost_basis: string;
+  };
+  integrations_by_provider: Record<string, number>;
+  support_summary: { open_reports: number };
+  beta_capacity: {
+    beta_signups_enabled: boolean;
+    beta_users_current: number;
+    max_beta_users: number;
+    utilization_pct: number;
+    limits: BetaLimitsConfig;
+  };
+  system_health: {
+    os: string;
+    python_version: string;
+    cpu_count: number | null;
+    cpu_load_avg: number[] | null;
+    ram_total_mb: number | null;
+    ram_available_mb: number | null;
+    ram_used_percent: number | null;
+    disk_total_gb: number;
+    disk_free_gb: number;
+    disk_used_percent: number;
+    worker_pid: number;
+    worker_uptime_seconds: number;
+    database_backend: string;
+    database_healthy: boolean;
+    rate_limiter_backend: string;
+    rate_limiter_healthy: boolean;
+  };
+}
+
+export interface SupportReportItem {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  reporter_user_id: string;
+  reporter_email: string;
+  category: string;
+  severity: string;
+  title: string;
+  description: string;
+  execution_reference_id: string | null;
+  safe_diagnostics: Record<string, unknown>;
+  status: string;
+  admin_notes: string | null;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SupportSystemStatus {
+  overall_status: string;
+  components: Array<{ name: string; status: string; version?: string }>;
+  troubleshooting: Array<{ code: string; title: string; guidance: string }>;
+}
+
+// Phase 2: Omnichannel Connectors (Telegram, Gmail), Unified Inbox & Business Templates
+export interface TelegramBotConnectionItem {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  name: string;
+  bot_username: string | null;
+  masked_token_preview: string;
+  webhook_path: string;
+  webhook_secret_token?: string | null;
+  default_agent_id: string | null;
+  auto_reply_enabled: boolean;
+  environment_mode: string;
+  connection_status: string;
+  last_tested_at: string | null;
+  last_error: string | null;
+  created_at: string;
+}
+
+export interface GmailConnectionItem {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  account_email: string;
+  scopes: string;
+  require_approval_to_send: boolean;
+  default_agent_id: string | null;
+  environment_mode: string;
+  connection_status: string;
+  last_tested_at: string | null;
+  last_error: string | null;
+  created_at: string;
+}
+
+export interface InboxChannelStatusItem {
+  channel: "WHATSAPP" | "TELEGRAM" | "GMAIL" | "WEB_CHAT";
+  display_name: string;
+  setup_route: string;
+  connected: boolean;
+  status: string;
+  count: number;
+  mode: string;
+}
+
+export interface InboxMessageItem {
+  id: string;
+  conversation_id: string;
+  direction: string;
+  sender_type: string;
+  content_redacted: string;
+  external_message_id: string | null;
+  approval_status: string;
+  delivery_status: string;
+  execution_mode: string;
+  agent_execution_id: string | null;
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface InboxConversationItem {
+  id: string;
+  organization_id: string;
+  workspace_id: string | null;
+  channel: "WHATSAPP" | "TELEGRAM" | "GMAIL" | "WEB_CHAT";
+  channel_connection_id: string | null;
+  external_thread_id: string;
+  customer_name: string;
+  customer_handle_masked: string;
+  subject: string | null;
+  status: string;
+  priority: string;
+  assigned_user_id: string | null;
+  crm_contact_id: string | null;
+  labels: string[];
+  ai_summary: string | null;
+  ai_suggested_reply: string | null;
+  auto_reply_enabled: boolean;
+  environment_mode: string;
+  last_message_at: string;
+  messages: InboxMessageItem[];
+}
+
+export interface BusinessWorkflowTemplateItem {
+  id: string;
+  slug: string;
+  category: string;
+  trigger_type: string;
+  required_channels: string[];
+  missing_channels: string[];
+  setup_status: "READY" | "NEEDS_CHANNEL_SETUP";
+  setup_wizard_steps: Array<{ channel: string; route: string; connected: boolean }>;
+  title_en: string;
+  title_tr: string;
+  description_en: string;
+  description_tr: string;
+  steps: Array<Record<string, unknown>>;
 }

@@ -7,6 +7,7 @@ import {
   LoadingState,
   ModeBadge,
 } from "../../shared/components/StatusWidgets";
+import { useLocale } from "../../shared/i18n/LocaleContext";
 import type {
   PromptDiffResult,
   PromptTemplate,
@@ -15,6 +16,7 @@ import type {
 
 export function PromptStudioPage() {
   const { activeWorkspace, hasPermission } = useAuth();
+  const { t, tx } = useLocale();
   const [templates, setTemplates] = useState<PromptTemplate[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [loading, setLoading] = useState(true);
@@ -48,11 +50,11 @@ export function PromptStudioPage() {
         setSelectedId(res.data[0].id);
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load prompt templates.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to load prompt templates.", "İstem şablonları yüklenemedi."));
     } finally {
       setLoading(false);
     }
-  }, [selectedId]);
+  }, [selectedId, tx]);
 
   useEffect(() => {
     void loadTemplates();
@@ -76,13 +78,13 @@ export function PromptStudioPage() {
           changelog: "Initial draft v1",
         }),
       });
-      setNotice(`Created prompt template "${res.data.name}" (v1 DRAFT).`);
+      setNotice(tx(`Created prompt template "${res.data.name}" (v1 DRAFT).`, `"${res.data.name}" istem şablonu oluşturuldu (v1 TASLAK).`));
       setName("");
       setSlug("");
       setSelectedId(res.data.id);
       await loadTemplates();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to create prompt template.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to create prompt template.", "İstem şablonu oluşturulamadı."));
     }
   }
 
@@ -98,12 +100,12 @@ export function PromptStudioPage() {
           changelog: newVersionChangelog || "New draft version",
         }),
       });
-      setNotice("Created new draft prompt version.");
+      setNotice(tx("Created new draft prompt version.", "Yeni taslak istem sürümü oluşturuldu."));
       setNewVersionText("");
       setNewVersionChangelog("");
       await loadTemplates();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to create version.");
+      setError(err instanceof ApiError ? err.message : tx("Failed to create version.", "Sürüm oluşturulamadı."));
     }
   }
 
@@ -114,10 +116,10 @@ export function PromptStudioPage() {
       await apiRequest(`/prompts/${selected.id}/versions/${versionNumber}/publish`, {
         method: "POST",
       });
-      setNotice(`Published v${versionNumber} (now immutable).`);
+      setNotice(tx(`Published v${versionNumber} (now immutable).`, `v${versionNumber} yayınlandı (artık değiştirilemez).`));
       await loadTemplates();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Publish failed.");
+      setError(err instanceof ApiError ? err.message : tx("Publish failed.", "Yayınlama başarısız."));
     }
   }
 
@@ -132,7 +134,7 @@ export function PromptStudioPage() {
       );
       setDiffRes(res.data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Diff comparison failed.");
+      setError(err instanceof ApiError ? err.message : tx("Diff comparison failed.", "Fark karşılaştırması başarısız."));
     }
   }
 
@@ -151,7 +153,7 @@ export function PromptStudioPage() {
       });
       setTestRes(res.data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Invalid variables JSON or prompt test failed.");
+      setError(err instanceof ApiError ? err.message : tx("Invalid variables JSON or prompt test failed.", "Geçersiz değişken JSON'u veya istem testi başarısız."));
     }
   }
 
@@ -159,12 +161,12 @@ export function PromptStudioPage() {
     <>
       <div className="page-header">
         <div>
-          <h1>Prompt Engineering Studio</h1>
+          <h1>{t("page.prompts.title")}</h1>
           <p className="page-subtitle">
-            Versioned prompt templates with immutable published versions, safe data-only {"{{variable}}"} rendering, diff comparisons, and offline simulation testing.
+            {t("page.prompts.subtitle")}
           </p>
         </div>
-        <ModeBadge mode="SIMULATION" />
+        <ModeBadge mode="TESTED" />
       </div>
 
       <ErrorBanner error={error} onDismiss={() => setError(null)} />
@@ -177,11 +179,11 @@ export function PromptStudioPage() {
       <div className="grid-cards" style={{ marginBottom: 16 }}>
         {hasPermission("prompts:manage") && (
           <section className="card">
-            <h2 style={{ marginTop: 0, fontSize: 17 }}>Create Prompt Template</h2>
+            <h2 style={{ marginTop: 0, fontSize: 17 }}>{tx("Create Prompt Template", "İstem Şablonu Oluştur")}</h2>
             <form onSubmit={(e) => void handleCreateTemplate(e)} style={{ display: "grid", gap: 10 }}>
               <input
                 className="input"
-                placeholder="Template name"
+                placeholder={tx("Template name", "Şablon adı")}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -189,14 +191,14 @@ export function PromptStudioPage() {
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
                 <input
                   className="input"
-                  placeholder="slug (e.g. ops-status-summary)"
+                  placeholder={tx("slug (e.g. ops-status-summary)", "kısa ad (örn. ops-durum-ozeti)")}
                   value={slug}
                   onChange={(e) => setSlug(e.target.value)}
                   required
                 />
                 <input
                   className="input"
-                  placeholder="Category"
+                  placeholder={tx("Category", "Kategori")}
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                 />
@@ -209,20 +211,20 @@ export function PromptStudioPage() {
                 required
               />
               <button type="submit" className="btn btn-primary">
-                Create Template (v1 DRAFT)
+                {tx("Create Template (v1 DRAFT)", "Şablon Oluştur (v1 TASLAK)")}
               </button>
             </form>
           </section>
         )}
 
         <section className="card">
-          <h2 style={{ marginTop: 0, fontSize: 17 }}>Template Library &amp; Versions</h2>
+          <h2 style={{ marginTop: 0, fontSize: 17 }}>{tx("Template Library & Versions", "Şablon Kütüphanesi ve Sürümler")}</h2>
           {loading ? (
-            <LoadingState label="Loading prompt templates..." />
+            <LoadingState label={tx("Loading prompt templates...", "İstem şablonları yükleniyor...")} />
           ) : templates.length === 0 ? (
             <EmptyState
-              title="No prompt templates yet"
-              description="Create a versioned prompt template to manage drafts, immutable releases, and diffs."
+              title={tx("No prompt templates yet", "Henüz istem şablonu yok")}
+              description={tx("Create a versioned prompt template to manage drafts, immutable releases, and diffs.", "Taslakları, değiştirilemez sürümleri ve farkları yönetmek için sürümlü bir istem şablonu oluşturun.")}
             />
           ) : (
             <div style={{ display: "grid", gap: 10 }}>
@@ -235,10 +237,10 @@ export function PromptStudioPage() {
                   setTestRes(null);
                 }}
               >
-                {templates.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.slug}) • latest v{t.latest_version}
-                    {t.published_version ? ` • published v${t.published_version}` : ""}
+                {templates.map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>
+                    {tpl.name} ({tpl.slug}) • {tx("latest", "son")} v{tpl.latest_version}
+                    {tpl.published_version ? ` • ${tx("published", "yayında")} v${tpl.published_version}` : ""}
                   </option>
                 ))}
               </select>
@@ -264,7 +266,7 @@ export function PromptStudioPage() {
                             className="btn btn-primary"
                             onClick={() => void handlePublish(v.version_number)}
                           >
-                            Publish (Make Immutable)
+                            {tx("Publish (Make Immutable)", "Yayınla (Değiştirilemez Yap)")}
                           </button>
                         )}
                       </div>
@@ -272,7 +274,7 @@ export function PromptStudioPage() {
                         {v.template_text}
                       </pre>
                       <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                        Variables: {v.detected_variables.join(", ") || "none"} • {v.changelog}
+                        {tx("Variables:", "Değişkenler:")} {v.detected_variables.join(", ") || tx("none", "yok")} • {v.changelog}
                       </div>
                     </div>
                   ))}
@@ -287,29 +289,29 @@ export function PromptStudioPage() {
         <div className="grid-cards">
           {hasPermission("prompts:manage") && (
             <section className="card">
-              <h2 style={{ marginTop: 0, fontSize: 17 }}>Create Next Version &amp; Compare Diff</h2>
+              <h2 style={{ marginTop: 0, fontSize: 17 }}>{tx("Create Next Version & Compare Diff", "Sonraki Sürümü Oluştur ve Fark Karşılaştır")}</h2>
               <form onSubmit={(e) => void handleCreateVersion(e)} style={{ display: "grid", gap: 8 }}>
                 <textarea
                   className="input"
                   rows={3}
-                  placeholder="Updated prompt template text..."
+                  placeholder={tx("Updated prompt template text...", "Güncellenmiş istem şablonu metni...")}
                   value={newVersionText}
                   onChange={(e) => setNewVersionText(e.target.value)}
                   required
                 />
                 <input
                   className="input"
-                  placeholder="Changelog summary"
+                  placeholder={tx("Changelog summary", "Değişiklik özeti")}
                   value={newVersionChangelog}
                   onChange={(e) => setNewVersionChangelog(e.target.value)}
                 />
                 <div style={{ display: "flex", gap: 8 }}>
                   <button type="submit" className="btn btn-primary">
-                    Save New Draft Version
+                    {tx("Save New Draft Version", "Yeni Taslak Sürüm Kaydet")}
                   </button>
                   {selected.versions.length >= 2 && (
                     <button type="button" className="btn" onClick={() => void handleCompareLatest()}>
-                      Compare Latest 2 Versions
+                      {tx("Compare Latest 2 Versions", "Son 2 Sürümü Karşılaştır")}
                     </button>
                   )}
                 </div>
@@ -319,12 +321,12 @@ export function PromptStudioPage() {
                   style={{
                     marginTop: 10,
                     padding: 10,
-                    background: "var(--bg-subtle)",
+                    background: "var(--nx-surface-elevated)",
                     fontSize: 12,
                     overflowX: "auto",
                   }}
                 >
-                  {diffRes.unified_diff.join("\n") || "No text differences."}
+                  {diffRes.unified_diff.join("\n") || tx("No text differences.", "Metin farkı yok.")}
                 </pre>
               )}
             </section>
@@ -332,7 +334,7 @@ export function PromptStudioPage() {
 
           {hasPermission("agents:run") && (
             <section className="card">
-              <h2 style={{ marginTop: 0, fontSize: 17 }}>Safe Render &amp; Simulation Test</h2>
+              <h2 style={{ marginTop: 0, fontSize: 17 }}>{tx("Safe Render & Simulation Test", "Güvenli İşleme ve Simülasyon Testi")}</h2>
               <div style={{ display: "grid", gap: 8 }}>
                 <textarea
                   className="input"
@@ -342,7 +344,7 @@ export function PromptStudioPage() {
                   placeholder='{"company_name":"Acme"}'
                 />
                 <button type="button" className="btn btn-primary" onClick={() => void handleTestPrompt()}>
-                  Render &amp; Test in Simulation
+                  {tx("Render & Test in Simulation", "Simülasyonda İşle ve Test Et")}
                 </button>
               </div>
               {testRes && (
@@ -350,7 +352,7 @@ export function PromptStudioPage() {
                   style={{
                     marginTop: 10,
                     padding: 10,
-                    background: "var(--bg-subtle)",
+                    background: "var(--nx-surface-elevated)",
                     fontSize: 13,
                   }}
                 >
@@ -360,10 +362,10 @@ export function PromptStudioPage() {
                     </strong>
                   </div>
                   <div style={{ marginTop: 4 }}>
-                    <strong>Rendered:</strong> {testRes.rendered_prompt}
+                    <strong>{tx("Rendered:", "İşlenmiş:")}</strong> {testRes.rendered_prompt}
                   </div>
                   <div style={{ marginTop: 4 }}>
-                    <strong>Output:</strong> {testRes.output_text}
+                    <strong>{tx("Output:", "Çıktı:")}</strong> {testRes.output_text}
                   </div>
                 </div>
               )}

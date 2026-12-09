@@ -1834,3 +1834,237 @@ class WhatsAppService:
             stmt = stmt.where(WhatsAppMessage.status == status_filter.strip().upper())
         rows = list((await db.scalars(stmt.order_by(WhatsAppMessage.created_at.asc()))).all())
         return [_msg_to_resp(r) for r in rows]
+
+    @classmethod
+    async def test_connection(
+        cls,
+        db: AsyncSession,
+        *,
+        ctx: AuthContext,
+        account_id: str,
+        settings: Settings,
+        vault_cipher: AES256GCMEnvelopeCipher,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> dict[str, Any]:
+        """Verify WhatsApp Cloud API phone_number_id connectivity and webhook readiness."""
+        acct = await db.scalar(
+            select(WhatsAppAccount).where(
+                WhatsAppAccount.id == account_id,
+                WhatsAppAccount.organization_id == ctx.organization_id,
+            )
+        )
+        if acct is None:
+            raise NotFoundError("WhatsApp account not found in this organization.")
+
+        webhook_health = {
+            "webhook_path": f"/api/v1/whatsapp/webhooks/{acct.id}",
+            "verify_token_configured": bool(acct.verify_token_secret_id),
+            "hmac_app_secret_configured": bool(acct.app_secret_id),
+            "access_token_configured": bool(acct.access_token_secret_id),
+            "require_approval_for_outbound": acct.require_approval_for_outbound,
+        }
+
+        if acct.environment_mode == "SIMULATION" and transport is None:
+            return {
+                "account_id": acct.id,
+                "ok": True,
+                "status": "SIMULATION",
+                "environment_mode": acct.environment_mode,
+                "message": "WhatsApp simulation account ready locally (no external Meta Graph API call).",
+                "webhook_health": webhook_health,
+            }
+
+        if not acct.access_token_secret_id:
+            return {
+                "account_id": acct.id,
+                "ok": False,
+                "status": "MISSING_CREDENTIALS",
+                "environment_mode": acct.environment_mode,
+                "message": "Meta Graph API access_token is not stored in Vault for this account.",
+                "webhook_health": webhook_health,
+            }
+
+        if not settings.whatsapp_external_enabled and transport is None:
+            return {
+                "account_id": acct.id,
+                "ok": False,
+                "status": "BLOCKED_EXTERNAL_DISABLED",
+                "environment_mode": acct.environment_mode,
+                "message": "External Meta Graph API calls are disabled (WHATSAPP_EXTERNAL_ENABLED=false).",
+                "webhook_health": webhook_health,
+            }
+
+        access_token = await VaultService.decrypt_secret_internal(
+            db,
+            organization_id=ctx.organization_id,
+            secret_id=acct.access_token_secret_id,
+            cipher=vault_cipher,
+            actor_user_id=ctx.user_id,
+            purpose=f"whatsapp_connection_test:{acct.id}",
+            request_id=ctx.request_id,
+            execution_mode=acct.environment_mode,
+        )
+        url = f"https://graph.facebook.com/{acct.api_version}/{acct.phone_number_id}"
+        client_kwargs: dict[str, Any] = {"timeout": 10.0}
+        if transport is not None:
+            client_kwargs["transport"] = transport
+
+        ok = False
+        status_label = "ERROR"
+        message = ""
+        try:
+            async with httpx.AsyncClient(**client_kwargs) as client:
+                resp = await client.get(
+                    url,
+                    params={"fields": "id,display_phone_number,verified_name"},
+                    headers={"Authorization": f"Bearer {access_token}"},
+                )
+            if resp.status_code == 200:
+                ok = True
+                status_label = "CONNECTED"
+                data = resp.json()
+                verified = data.get("verified_name") or acct.display_phone_number
+                message = f"Meta WhatsApp Cloud API verified ({verified})."
+            else:
+                status_label = "ERROR"
+                message = f"Meta Graph API rejected credentials (HTTP {resp.status_code})."
+        except httpx.HTTPError as exc:
+            status_label = "ERROR"
+            message = f"Meta Graph API network failure: {type(exc).__name__}"
+
+        async with AuditService.org_chain_guard(ctx.organization_id):
+            await AuditService.append_event(
+                db,
+                organization_id=ctx.organization_id,
+                workspace_id=acct.workspace_id,
+                actor_user_id=ctx.user_id,
+                action="whatsapp.account.connection_tested",
+                resource_type="whatsapp_account",
+                resource_id=acct.id,
+                outcome=AuditOutcome.SUCCESS if ok else AuditOutcome.FAILURE,
+                request_id=ctx.request_id,
+                execution_mode=acct.environment_mode,
+                metadata={"ok": ok, "status": status_label},
+            )
+            await db.commit()
+
+        return {
+            "account_id": acct.id,
+            "ok": ok,
+            "status": status_label,
+            "environment_mode": acct.environment_mode,
+            "message": message,
+            "webhook_health": webhook_health,
+        }
+
+    @classmethod
+    async def route_conversation_to_agent(
+        cls,
+        db: AsyncSession,
+        *,
+        ctx: AuthContext,
+        conversation_id: str,
+        agent_id: str | None,
+        settings: Settings,
+        vault_cipher: AES256GCMEnvelopeCipher,
+    ) -> WhatsAppMessageResponse:
+        """Route latest inbound WhatsApp message to an AI agent and draft an approval-gated reply."""
+        conv = await db.scalar(
+            select(WhatsAppConversation).where(
+                WhatsAppConversation.id == conversation_id,
+                WhatsAppConversation.organization_id == ctx.organization_id,
+            )
+        )
+        if conv is None:
+            raise NotFoundError("WhatsApp conversation not found.")
+        acct = await db.scalar(
+            select(WhatsAppAccount).where(
+                WhatsAppAccount.id == conv.account_id,
+                WhatsAppAccount.organization_id == ctx.organization_id,
+            )
+        )
+        if acct is None:
+            raise NotFoundError("Parent WhatsApp account not found.")
+
+        resolved_agent_id = agent_id or acct.default_agent_id
+        if not resolved_agent_id:
+            raise ValidationDomainError(
+                "Provide agent_id or configure default_agent_id on the WhatsApp account."
+            )
+
+        msgs = list(
+            (
+                await db.scalars(
+                    select(WhatsAppMessage)
+                    .where(
+                        WhatsAppMessage.organization_id == ctx.organization_id,
+                        WhatsAppMessage.conversation_id == conv.id,
+                    )
+                    .order_by(WhatsAppMessage.created_at.desc())
+                    .limit(5)
+                )
+            ).all()
+        )
+        latest_inbound = next(
+            (m for m in msgs if m.direction == WhatsAppMessageDirection.INBOUND.value),
+            msgs[0] if msgs else None,
+        )
+        customer_msg = latest_inbound.body_text if latest_inbound else "Customer inquiry"
+
+        exec_resp = await AgentService.run_agent(
+            db,
+            ctx=ctx,
+            agent_id=resolved_agent_id,
+            payload=AgentRunRequest(
+                input_text=f"WhatsApp customer ({conv.customer_display_name or conv.wa_id_masked}) says: {customer_msg}\nDraft a helpful, concise reply.",
+                workspace_id=conv.workspace_id,
+                session_id=f"wa:{conv.id}",
+            ),
+            settings=settings,
+            vault_cipher=vault_cipher,
+        )
+
+        # Always honor outbound approval gate unless explicitly disabled on the account
+        requires_approval = acct.require_approval_for_outbound or not acct.auto_reply_enabled
+        draft_msg = WhatsAppMessage(
+            id=new_uuid(),
+            organization_id=ctx.organization_id,
+            conversation_id=conv.id,
+            account_id=acct.id,
+            direction=WhatsAppMessageDirection.OUTBOUND.value,
+            message_type=WhatsAppMessageType.TEXT.value,
+            body_text=exec_resp.output_text[:4000],
+            status=(
+                WhatsAppMessageStatus.PENDING_APPROVAL.value
+                if requires_approval
+                else WhatsAppMessageStatus.QUEUED.value
+            ),
+            execution_mode=acct.environment_mode,
+            requires_approval=requires_approval,
+            ai_execution_id=exec_resp.id,
+            metadata_json={"routed_agent_id": resolved_agent_id, "provider": exec_resp.provider},
+        )
+        conv.status = WhatsAppConversationStatus.AI_HANDLING.value
+        conv.updated_at = utcnow()
+        async with AuditService.org_chain_guard(ctx.organization_id):
+            db.add(draft_msg)
+            await AuditService.append_event(
+                db,
+                organization_id=ctx.organization_id,
+                workspace_id=conv.workspace_id,
+                actor_user_id=ctx.user_id,
+                action="whatsapp.conversation.routed_to_agent",
+                resource_type="whatsapp_message",
+                resource_id=draft_msg.id,
+                outcome=AuditOutcome.SUCCESS,
+                request_id=ctx.request_id,
+                execution_mode=acct.environment_mode,
+                metadata={
+                    "agent_id": resolved_agent_id,
+                    "agent_execution_id": exec_resp.id,
+                    "requires_approval": requires_approval,
+                },
+            )
+            await db.commit()
+            await db.refresh(draft_msg)
+        return _msg_to_resp(draft_msg)

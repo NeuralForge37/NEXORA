@@ -14,7 +14,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -30,22 +30,30 @@ MAX_TOOL_OUTPUT_BYTES = 16384
 
 
 class CRMSearchCompaniesArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     search: str | None = Field(default=None, max_length=120)
     limit: int = Field(default=5, ge=1, le=20)
 
 
 class OpsListTasksArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     status: str | None = Field(default=None, max_length=24)
     overdue_only: bool = False
     limit: int = Field(default=5, ge=1, le=20)
 
 
 class RAGSearchKnowledgeArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     query: str = Field(min_length=2, max_length=300)
     top_k: int = Field(default=3, ge=1, le=10)
 
 
 class OpsCreateFollowupTaskArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     title: str = Field(min_length=3, max_length=180)
     priority: str = Field(default="MEDIUM", pattern="^(LOW|MEDIUM|HIGH|URGENT)$")
 
@@ -310,6 +318,79 @@ class AgentToolExecutor:
             if name not in cleaned:
                 cleaned.append(name)
         return cleaned
+
+    @staticmethod
+    async def resolve_tool_declarations(
+        db: AsyncSession,
+        *,
+        organization_id: str,
+        workspace_id: str | None,
+        allowed_tools: list[str],
+    ) -> list[dict[str, Any]]:
+        """Build schema declarations strictly for tools assigned to this agent."""
+        from sqlalchemy import select
+
+        from app.modules.mcp_gateway.models import (
+            MCPApprovalStatus,
+            MCPDiscoveredTool,
+            MCPServerRegistration,
+            MCPServerStatus,
+        )
+
+        declarations: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for name in allowed_tools:
+            if name in seen:
+                continue
+            seen.add(name)
+            builtin = BUILTIN_AGENT_TOOLS.get(name)
+            if builtin is not None:
+                declarations.append(
+                    {
+                        "name": builtin.name,
+                        "wire_name": builtin.name,
+                        "description": builtin.description,
+                        "parameters_json_schema": builtin.args_schema.model_json_schema(),
+                    }
+                )
+                continue
+            if name.startswith("mcp::"):
+                namespaced = name.removeprefix("mcp::")
+                row = (
+                    await db.execute(
+                        select(MCPDiscoveredTool, MCPServerRegistration)
+                        .join(
+                            MCPServerRegistration,
+                            MCPServerRegistration.id == MCPDiscoveredTool.server_id,
+                        )
+                        .where(
+                            MCPDiscoveredTool.organization_id == organization_id,
+                            MCPDiscoveredTool.namespaced_name == namespaced,
+                        )
+                    )
+                ).first()
+                if row is None:
+                    continue
+                tool_row, server_row = row
+                if (
+                    server_row.approval_status != MCPApprovalStatus.APPROVED.value
+                    or server_row.status == MCPServerStatus.DISABLED.value
+                    or not tool_row.is_enabled
+                    or tool_row.revalidation_required
+                ):
+                    continue
+                if tool_row.workspace_id is not None and workspace_id != tool_row.workspace_id:
+                    continue
+                wire_name = "mcp__" + namespaced.replace("::", "__")
+                declarations.append(
+                    {
+                        "name": name,
+                        "wire_name": wire_name,
+                        "description": tool_row.description or f"MCP tool {namespaced}",
+                        "parameters_json_schema": dict(tool_row.input_schema_json or {}),
+                    }
+                )
+        return declarations
 
     @staticmethod
     async def execute_tool(

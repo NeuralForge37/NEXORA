@@ -7,12 +7,15 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.rate_limit import apply_scoped_rate_limit
 from app.core.rbac import AuthContext, Permission, get_db, require_permission
 from app.core.schemas import build_envelope
+from app.modules.beta_controls.service import BetaControlsService
 from app.modules.workflows.schemas import (
     WorkflowApprovalDecisionRequest,
     WorkflowCreateRequest,
     WorkflowExecuteRequest,
+    WorkflowReplayRequest,
     WorkflowVersionCreateRequest,
     WorkflowVersionUpdateRequest,
 )
@@ -28,6 +31,59 @@ async def list_action_catalog(
 ):
     return build_envelope(
         WorkflowService.list_action_catalog(),
+        request_id=ctx.request_id,
+        execution_mode=request.app.state.settings.default_execution_mode,
+    )
+
+
+@router.get("/templates")
+async def list_business_templates(
+    request: Request,
+    ctx: Annotated[AuthContext, Depends(require_permission(Permission.WORKFLOWS_READ))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    items = await WorkflowService.list_business_templates(db, organization_id=ctx.organization_id)
+    return build_envelope(
+        items,
+        request_id=ctx.request_id,
+        execution_mode=request.app.state.settings.default_execution_mode,
+    )
+
+
+@router.get("/scheduler/status")
+async def get_scheduler_status(
+    request: Request,
+    ctx: Annotated[AuthContext, Depends(require_permission(Permission.WORKFLOWS_READ))],
+):
+    worker = getattr(request.app.state, "workflow_scheduler", None)
+    settings = request.app.state.settings
+    return build_envelope(
+        {
+            "background_worker_enabled": bool(settings.workflow_scheduler_enabled),
+            "background_worker_running": bool(worker and worker.is_running),
+            "poll_seconds": settings.workflow_scheduler_poll_seconds,
+            "ticks_completed": worker.ticks_completed if worker else 0,
+            "last_tick_at": (
+                worker.last_tick_at.isoformat() if worker and worker.last_tick_at else None
+            ),
+            "last_error": worker.last_error if worker else None,
+        },
+        request_id=ctx.request_id,
+        execution_mode=settings.default_execution_mode,
+    )
+
+
+@router.post("/scheduler/tick")
+async def trigger_scheduler_tick(
+    request: Request,
+    ctx: Annotated[AuthContext, Depends(require_permission(Permission.WORKFLOWS_EXECUTE))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """Run one tenant-scoped idempotent scheduled-workflow evaluation pass."""
+    worker = request.app.state.workflow_scheduler
+    result = await worker.run_due_once(db, organization_id=ctx.organization_id)
+    return build_envelope(
+        result,
         request_id=ctx.request_id,
         execution_mode=request.app.state.settings.default_execution_mode,
     )
@@ -93,6 +149,41 @@ async def cancel_run(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     item = await WorkflowService.cancel_run(db, ctx=ctx, run_id=run_id)
+    return build_envelope(
+        item.model_dump(mode="json"),
+        request_id=ctx.request_id,
+        execution_mode=item.environment_mode,
+    )
+
+
+@router.post(
+    "/runs/{run_id}/replay",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(apply_scoped_rate_limit("workflow_replay", scope="expensive"))],
+)
+async def replay_failed_workflow_run(
+    request: Request,
+    run_id: str,
+    payload: WorkflowReplayRequest,
+    ctx: Annotated[AuthContext, Depends(require_permission(Permission.WORKFLOWS_EXECUTE))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    async with BetaControlsService.guard_execution(
+        db,
+        ctx=ctx,
+        settings=request.app.state.settings,
+        metric_key="workflow_runs",
+    ):
+        item = await WorkflowService.replay_failed_run(
+            db,
+            ctx=ctx,
+            run_id=run_id,
+            mode=payload.mode,
+            input_override=payload.input_override,
+            approval_id=payload.approval_id,
+            settings=request.app.state.settings,
+            vault_cipher=request.app.state.vault_cipher,
+        )
     return build_envelope(
         item.model_dump(mode="json"),
         request_id=ctx.request_id,
@@ -244,7 +335,11 @@ async def disable_workflow(
     )
 
 
-@router.post("/{workflow_id}/execute", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{workflow_id}/execute",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(apply_scoped_rate_limit("workflow_execute", scope="expensive"))],
+)
 async def execute_workflow(
     request: Request,
     workflow_id: str,
@@ -252,14 +347,20 @@ async def execute_workflow(
     ctx: Annotated[AuthContext, Depends(require_permission(Permission.WORKFLOWS_EXECUTE))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    run = await WorkflowService.execute_workflow(
+    async with BetaControlsService.guard_execution(
         db,
         ctx=ctx,
-        workflow_id=workflow_id,
-        payload=payload,
         settings=request.app.state.settings,
-        vault_cipher=request.app.state.vault_cipher,
-    )
+        metric_key="workflow_runs",
+    ):
+        run = await WorkflowService.execute_workflow(
+            db,
+            ctx=ctx,
+            workflow_id=workflow_id,
+            payload=payload,
+            settings=request.app.state.settings,
+            vault_cipher=request.app.state.vault_cipher,
+        )
     return build_envelope(
         run.model_dump(mode="json"),
         request_id=ctx.request_id,

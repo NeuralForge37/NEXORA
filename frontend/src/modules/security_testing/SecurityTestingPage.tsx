@@ -7,10 +7,12 @@ import {
   LoadingState,
   ModeBadge,
 } from "../../shared/components/StatusWidgets";
+import { useLocale } from "../../shared/i18n/LocaleContext";
 import type { SecurityTestRunItem } from "../../shared/types/api";
 
 export function SecurityTestingPage() {
   const { activeWorkspace, hasPermission } = useAuth();
+  const { t, tx } = useLocale();
   const [runs, setRuns] = useState<SecurityTestRunItem[]>([]);
   const [selectedRun, setSelectedRun] = useState<SecurityTestRunItem | null>(null);
   const [categories, setCategories] = useState<Array<{ category: string; label: string }>>([]);
@@ -85,29 +87,32 @@ export function SecurityTestingPage() {
     }
   }
 
-  if (loading) return <LoadingState label="Loading Internal Security Testing Center..." />;
+  if (loading) return <LoadingState label={tx("Loading Internal Security Testing Center...", "Dahili Güvenlik Test Merkezi yükleniyor...")} />;
 
   return (
     <div className="page-container">
       <div className="page-header">
         <div>
-          <h1>Internal Security Testing Center</h1>
+          <h1>{t("page.securityTesting.title")}</h1>
           <p className="muted">
-            Controlled internal security verification across 10 categories. Runs exclusively against isolated local targets; never attacks external hosts.
+            {t("page.securityTesting.subtitle")}
           </p>
         </div>
         <ModeBadge mode="SIMULATION" />
       </div>
 
-      {error && <ErrorBanner error={error} />}
+      {error && <ErrorBanner error={error} onDismiss={() => setError(null)} />}
 
       {hasPermission("security:run") && (
         <section className="card" style={{ marginBottom: 16 }}>
-          <h2>Run Controlled Security Suite</h2>
+          <h2>{tx("Run Controlled Security Suite", "Kontrollü Güvenlik Paketini Çalıştır")}</h2>
           <p className="muted">
-            Leave all unchecked to execute all 10 categories; unselected categories are honestly recorded as <strong>NOT_TESTED</strong>.
+            {tx(
+              "Leave all unchecked to execute all 10 categories; unselected categories are honestly recorded as NOT_TESTED.",
+              "10 kategorinin tamamını çalıştırmak için tümünü işaretsiz bırakın; seçilmeyen kategoriler dürüstçe NOT_TESTED olarak kaydedilir."
+            )}
           </p>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 6, marginBottom: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 6, marginBottom: 12 }}>
             {categories.map((c) => (
               <label key={c.category} style={{ display: "flex", gap: 6, alignItems: "center" }}>
                 <input
@@ -119,8 +124,10 @@ export function SecurityTestingPage() {
               </label>
             ))}
           </div>
-          <button type="button" className="btn-primary" disabled={running} onClick={() => void handleRunSuite()}>
-            {running ? "Executing Internal Checks..." : "Run Internal Security Suite"}
+          <button type="button" className="btn btn-primary" disabled={running} onClick={() => void handleRunSuite()}>
+            {running
+              ? tx("Executing Internal Checks...", "Dahili Kontroller Çalıştırılıyor...")
+              : tx("Run Internal Security Suite", "Dahili Güvenlik Paketini Çalıştır")}
           </button>
         </section>
       )}
@@ -128,69 +135,73 @@ export function SecurityTestingPage() {
       {selectedRun && (
         <section className="card" style={{ marginBottom: 16 }}>
           <h2>
-            Run Results — {selectedRun.suite_name} (Risk: {selectedRun.overall_risk_level})
+            {tx("Run Results", "Çalıştırma Sonuçları")} — {selectedRun.suite_name} ({tx("Risk", "Risk")}: {selectedRun.overall_risk_level})
           </h2>
           <p className="muted">
             PASS: <strong>{selectedRun.passed_count}</strong> | FAIL: <strong>{selectedRun.failed_count}</strong> | WARNING: <strong>{selectedRun.warning_count}</strong> | NOT_TESTED: <strong>{selectedRun.not_tested_count}</strong>
           </p>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Category</th>
-                <th>Check</th>
-                <th>Status</th>
-                <th>Severity</th>
-                <th>Executed</th>
-                <th>Remediation</th>
-              </tr>
-            </thead>
-            <tbody>
-              {selectedRun.results.map((r) => (
-                <tr key={r.id}>
-                  <td>{r.category}</td>
-                  <td>{r.title}</td>
-                  <td><strong>{r.status}</strong></td>
-                  <td>{r.severity}</td>
-                  <td>{r.executed ? "Yes" : "No"}</td>
-                  <td>{r.remediation}</td>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{tx("Category", "Kategori")}</th>
+                  <th>{tx("Check", "Kontrol")}</th>
+                  <th>{t("common.status")}</th>
+                  <th>{tx("Severity", "Önem")}</th>
+                  <th>{tx("Executed", "Çalıştırıldı")}</th>
+                  <th>{tx("Remediation", "Düzeltme")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {selectedRun.results.map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.category}</td>
+                    <td>{r.title}</td>
+                    <td><strong>{r.status}</strong></td>
+                    <td>{r.severity}</td>
+                    <td>{r.executed ? tx("Yes", "Evet") : tx("No", "Hayır")}</td>
+                    <td>{r.remediation}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 
       <section className="card">
-        <h2>Historical Security Runs ({runs.length})</h2>
+        <h2>{tx(`Historical Security Runs (${runs.length})`, `Geçmiş Güvenlik Çalıştırmaları (${runs.length})`)}</h2>
         {runs.length === 0 ? (
-          <EmptyState title="No security runs yet" description="Execute the internal security suite to collect evidence." />
+          <EmptyState title={tx("No security runs yet", "Henüz güvenlik çalıştırması yok")} description={tx("Execute the internal security suite to collect evidence.", "Kanıt toplamak için dahili güvenlik paketini çalıştırın.")} />
         ) : (
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Suite</th>
-                <th>Passed / Total</th>
-                <th>Failed</th>
-                <th>Not Tested</th>
-                <th>Risk</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {runs.map((run) => (
-                <tr key={run.id}>
-                  <td>{run.suite_name}</td>
-                  <td>{run.passed_count} / {run.total_checks}</td>
-                  <td>{run.failed_count}</td>
-                  <td>{run.not_tested_count}</td>
-                  <td>{run.overall_risk_level}</td>
-                  <td>
-                    <button type="button" onClick={() => void openRun(run.id)}>Inspect</button>
-                  </td>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{tx("Suite", "Paket")}</th>
+                  <th>{tx("Passed / Total", "Geçen / Toplam")}</th>
+                  <th>{tx("Failed", "Başarısız")}</th>
+                  <th>{tx("Not Tested", "Test Edilmedi")}</th>
+                  <th>{tx("Risk", "Risk")}</th>
+                  <th>{t("common.actions")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {runs.map((run) => (
+                  <tr key={run.id}>
+                    <td>{run.suite_name}</td>
+                    <td className="mono">{run.passed_count} / {run.total_checks}</td>
+                    <td className="mono">{run.failed_count}</td>
+                    <td className="mono">{run.not_tested_count}</td>
+                    <td>{run.overall_risk_level}</td>
+                    <td>
+                      <button type="button" className="btn" onClick={() => void openRun(run.id)}>{t("common.inspect")}</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>

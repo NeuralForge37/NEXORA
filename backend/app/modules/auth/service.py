@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import re
 import secrets
+import smtplib
 from datetime import UTC, datetime, timedelta
+from email.message import EmailMessage
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -21,6 +26,7 @@ from app.core.exceptions import (
 from app.core.rbac import (
     ROLE_PERMISSIONS,
     AuthContext,
+    Permission,
     RoleName,
     get_permissions_for_role,
 )
@@ -34,10 +40,13 @@ from app.core.security import (
 from app.modules.audit.models import AuditOutcome
 from app.modules.audit.service import AuditService
 from app.modules.auth.models import (
+    AccountTier,
+    AuthProviderType,
     MembershipStatus,
     Organization,
     OrganizationMembership,
     OrganizationStatus,
+    PasswordResetToken,
     RefreshToken,
     User,
     UserStatus,
@@ -50,9 +59,16 @@ from app.modules.auth.schemas import (
     OrgMemberCreateRequest,
     OrgMemberResponse,
     OrgMemberUpdateRequest,
+    PasswordResetConfirmPayload,
+    PasswordResetConfirmResponse,
+    PasswordResetRequestPayload,
+    PasswordResetRequestResponse,
+    PasswordResetStatusResponse,
     RegisterRequest,
     TokenPairResponse,
 )
+
+logger = logging.getLogger("nexora.auth")
 from app.modules.workspaces.models import (
     Workspace,
     WorkspaceAccessLevel,
@@ -85,7 +101,11 @@ class AuthService:
 
     @staticmethod
     async def _build_me_response(
-        db: AsyncSession, *, user: User, active_org_id: str
+        db: AsyncSession,
+        *,
+        user: User,
+        active_org_id: str,
+        settings: Settings | None = None,
     ) -> AuthMeResponse:
         stmt = (
             select(OrganizationMembership, Organization)
@@ -120,12 +140,37 @@ class AuthService:
         if active_org is None:
             raise ForbiddenError("Active organization membership not found.")
 
-        perms = sorted(p.value for p in get_permissions_for_role(active_role))
+        account_tier = getattr(user, "account_tier", AccountTier.STANDARD.value) or AccountTier.STANDARD.value
+        owner_emails = settings.owner_emails_set if settings is not None else frozenset()
+        is_explicit_owner = (
+            bool(user.is_super_admin)
+            or active_role == RoleName.SUPER_ADMIN
+            or account_tier == AccountTier.OWNER.value
+            or (user.email.strip().lower() in owner_emails)
+        )
+        is_local_dev_owner = (
+            settings is not None
+            and settings.app_env == "development"
+            and not settings.beta_mode_enabled
+            and account_tier != AccountTier.BETA.value
+            and active_role == RoleName.TENANT_ADMIN
+        )
+        is_platform_owner = is_explicit_owner or is_local_dev_owner
+        effective_tier = AccountTier.OWNER.value if is_platform_owner else account_tier
+        is_beta_user = not is_platform_owner and effective_tier == AccountTier.BETA.value
+        role_perms = frozenset(Permission) if is_platform_owner else get_permissions_for_role(active_role)
+        perms = sorted(p.value for p in role_perms)
         return AuthMeResponse(
             user_id=user.id,
             email=user.email,
             full_name=user.full_name,
             status=user.status,
+            account_tier=effective_tier,
+            auth_provider=getattr(user, "auth_provider", AuthProviderType.PASSWORD.value)
+            or AuthProviderType.PASSWORD.value,
+            email_verified=bool(getattr(user, "email_verified", False)),
+            is_platform_owner=is_platform_owner,
+            is_beta_user=is_beta_user,
             active_organization=active_org,
             organizations=orgs,
             permissions=perms,
@@ -193,6 +238,19 @@ class AuthService:
         if slug_exists is not None:
             slug = f"{base_slug}-{secrets.token_hex(3)}"
 
+        is_owner_email = email in settings.owner_emails_set
+        if settings.beta_mode_enabled and not is_owner_email:
+            from app.modules.beta_controls.service import BetaControlsService
+
+            await BetaControlsService.enforce_beta_signup_capacity(db)
+
+        assigned_tier = (
+            AccountTier.OWNER.value
+            if is_owner_email
+            else (AccountTier.BETA.value if settings.beta_mode_enabled else AccountTier.STANDARD.value)
+        )
+        assigned_role = RoleName.SUPER_ADMIN.value if is_owner_email else RoleName.TENANT_ADMIN.value
+
         org = Organization(
             id=new_uuid(),
             name=payload.organization_name.strip(),
@@ -202,15 +260,20 @@ class AuthService:
         user = User(
             id=new_uuid(),
             email=email,
-            full_name=payload.full_name.strip(),
+            full_name=(payload.full_name or "").strip(),
             password_hash=hash_password(payload.password),
             status=UserStatus.ACTIVE.value,
+            is_super_admin=is_owner_email,
+            account_tier=assigned_tier,
+            auth_provider=AuthProviderType.PASSWORD.value,
+            email_verified=False,
+            last_active_at=utcnow(),
         )
         membership = OrganizationMembership(
             id=new_uuid(),
             organization_id=org.id,
             user_id=user.id,
-            role=RoleName.TENANT_ADMIN.value,
+            role=assigned_role,
             status=MembershipStatus.ACTIVE.value,
         )
         default_ws = Workspace(
@@ -240,37 +303,46 @@ class AuthService:
             metadata_json={"workspace_slug": default_ws.slug},
         )
 
-        async with AuditService.org_chain_guard(org.id):
-            db.add_all([org, user])
-            await db.flush()
-            db.add_all([membership, default_ws])
-            await db.flush()
-            db.add_all([ws_member, ws_activity])
-            await db.flush()
-            tokens, _ = await cls._issue_tokens(
-                db,
-                settings=settings,
-                user=user,
-                organization_id=org.id,
-                role=membership.role,
-            )
-            await AuditService.append_event(
-                db,
-                organization_id=org.id,
-                workspace_id=default_ws.id,
-                actor_user_id=user.id,
-                actor_email=user.email,
-                action="AUTH_REGISTER",
-                resource_type="user",
-                resource_id=user.id,
-                outcome=AuditOutcome.SUCCESS,
-                request_id=request_id,
-                execution_mode=settings.default_execution_mode,
-                metadata={"organization_slug": org.slug, "role": membership.role},
-            )
-            await db.commit()
+        try:
+            async with AuditService.org_chain_guard(org.id):
+                db.add_all([org, user])
+                await db.flush()
+                db.add_all([membership, default_ws])
+                await db.flush()
+                db.add_all([ws_member, ws_activity])
+                await db.flush()
+                tokens, _ = await cls._issue_tokens(
+                    db,
+                    settings=settings,
+                    user=user,
+                    organization_id=org.id,
+                    role=membership.role,
+                )
+                await AuditService.append_event(
+                    db,
+                    organization_id=org.id,
+                    workspace_id=default_ws.id,
+                    actor_user_id=user.id,
+                    actor_email=user.email,
+                    action="AUTH_REGISTER",
+                    resource_type="user",
+                    resource_id=user.id,
+                    outcome=AuditOutcome.SUCCESS,
+                    request_id=request_id,
+                    execution_mode=settings.default_execution_mode,
+                    metadata={"organization_slug": org.slug, "role": membership.role},
+                )
+                await db.commit()
+        except IntegrityError as exc:
+            await db.rollback()
+            raise ConflictError("An account with this email already exists.") from exc
+        except Exception:
+            await db.rollback()
+            raise
 
-        me = await cls._build_me_response(db, user=user, active_org_id=org.id)
+        me = await cls._build_me_response(
+            db, user=user, active_org_id=org.id, settings=settings
+        )
         return AuthSessionResponse(tokens=tokens, user=me)
 
     @classmethod
@@ -313,7 +385,9 @@ class AuthService:
             raise UnauthorizedError("Invalid email or password.")
 
         if user.status != UserStatus.ACTIVE.value:
-            raise UnauthorizedError("Account is disabled or locked.")
+            raise UnauthorizedError(
+                "This account is disabled or locked. Contact your organization administrator."
+            )
 
         mem_stmt = (
             select(OrganizationMembership, Organization)
@@ -334,6 +408,7 @@ class AuthService:
             raise ForbiddenError("No active organization membership found for this account.")
 
         membership, org = row
+        user.last_active_at = utcnow()
         async with AuditService.org_chain_guard(org.id):
             tokens, _ = await cls._issue_tokens(
                 db,
@@ -357,7 +432,9 @@ class AuthService:
             )
             await db.commit()
 
-        me = await cls._build_me_response(db, user=user, active_org_id=org.id)
+        me = await cls._build_me_response(
+            db, user=user, active_org_id=org.id, settings=settings
+        )
         return AuthSessionResponse(tokens=tokens, user=me)
 
     @classmethod
@@ -431,6 +508,7 @@ class AuthService:
             raise ForbiddenError("Organization membership is no longer active.")
 
         async with AuditService.org_chain_guard(stored.organization_id):
+            user.last_active_at = utcnow()
             new_tokens, new_record = await cls._issue_tokens(
                 db,
                 settings=settings,
@@ -533,11 +611,19 @@ class AuthService:
         return {"revoked_tokens": revoked_count}
 
     @classmethod
-    async def get_me(cls, db: AsyncSession, *, ctx: AuthContext) -> AuthMeResponse:
+    async def get_me(
+        cls,
+        db: AsyncSession,
+        *,
+        ctx: AuthContext,
+        settings: Settings | None = None,
+    ) -> AuthMeResponse:
         user = await db.get(User, ctx.user_id)
         if user is None:
             raise UnauthorizedError("User not found.")
-        return await cls._build_me_response(db, user=user, active_org_id=ctx.organization_id)
+        return await cls._build_me_response(
+            db, user=user, active_org_id=ctx.organization_id, settings=settings
+        )
 
     @staticmethod
     async def list_org_members(db: AsyncSession, *, organization_id: str) -> list[OrgMemberResponse]:
@@ -727,3 +813,278 @@ class AuthService:
             }
             for role, perms in ROLE_PERMISSIONS.items()
         ]
+
+    @staticmethod
+    def get_password_reset_status(settings: Settings) -> PasswordResetStatusResponse:
+        configured = settings.smtp_configured
+        return PasswordResetStatusResponse(
+            smtp_configured=configured,
+            delivery_mode="SMTP_CONFIGURED" if configured else "SMTP_NOT_CONFIGURED",
+            token_ttl_minutes=settings.password_reset_token_expire_minutes,
+            verification_status="CONFIGURED_UNVERIFIED" if configured else "NOT_TESTED",
+            required_env_vars=[
+                "SMTP_HOST",
+                "SMTP_PORT",
+                "SMTP_USERNAME",
+                "SMTP_PASSWORD",
+                "SMTP_FROM_EMAIL",
+            ],
+        )
+
+    @staticmethod
+    def _send_password_reset_email_sync(
+        *,
+        settings: Settings,
+        recipient_email: str,
+        reset_link: str,
+        ttl_minutes: int,
+    ) -> None:
+        msg = EmailMessage()
+        msg["Subject"] = "NEXORA — Password Reset Request"
+        msg["From"] = settings.smtp_from_email.strip()
+        msg["To"] = recipient_email
+        msg.set_content(
+            "A password reset was requested for your NEXORA account.\n\n"
+            f"Reset link (single-use, expires in {ttl_minutes} minutes):\n"
+            f"{reset_link}\n\n"
+            "If you did not request this reset, you can safely ignore this message."
+        )
+        with smtplib.SMTP(settings.smtp_host.strip(), settings.smtp_port, timeout=10) as smtp:
+            if settings.smtp_use_tls:
+                smtp.starttls()
+            if settings.smtp_username.strip():
+                smtp.login(settings.smtp_username.strip(), settings.smtp_password)
+            smtp.send_message(msg)
+
+    @classmethod
+    async def create_password_reset_token(
+        cls,
+        db: AsyncSession,
+        *,
+        settings: Settings,
+        user: User,
+        request_id: str,
+        requested_ip: str | None = None,
+    ) -> tuple[str, PasswordResetToken]:
+        """Create a single-use CSPRNG reset token, persisting ONLY its SHA-256 hash."""
+        now = utcnow()
+        prior_tokens = list(
+            (
+                await db.execute(
+                    select(PasswordResetToken).where(
+                        PasswordResetToken.user_id == user.id,
+                        PasswordResetToken.used_at.is_(None),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for prior in prior_tokens:
+            prior.used_at = now
+
+        raw_token = secrets.token_urlsafe(32)
+        record = PasswordResetToken(
+            id=new_uuid(),
+            user_id=user.id,
+            token_hash=hash_token(raw_token),
+            expires_at=now + timedelta(minutes=settings.password_reset_token_expire_minutes),
+            used_at=None,
+            requested_ip=(requested_ip or "")[:64] or None,
+        )
+        db.add(record)
+
+        first_membership = (
+            await db.execute(
+                select(OrganizationMembership).where(
+                    OrganizationMembership.user_id == user.id,
+                    OrganizationMembership.status == MembershipStatus.ACTIVE.value,
+                )
+            )
+        ).scalars().first()
+        if first_membership is not None:
+            async with AuditService.org_chain_guard(first_membership.organization_id):
+                await db.flush()
+                await AuditService.append_event(
+                    db,
+                    organization_id=first_membership.organization_id,
+                    actor_user_id=user.id,
+                    actor_email=user.email,
+                    action="AUTH_PASSWORD_RESET_REQUESTED",
+                    resource_type="password_reset_token",
+                    resource_id=record.id,
+                    outcome=AuditOutcome.SUCCESS,
+                    request_id=request_id,
+                    execution_mode=settings.default_execution_mode,
+                    metadata={"smtp_configured": settings.smtp_configured},
+                )
+                await db.commit()
+        else:
+            await db.commit()
+        return raw_token, record
+
+    @classmethod
+    async def request_password_reset(
+        cls,
+        db: AsyncSession,
+        *,
+        settings: Settings,
+        payload: PasswordResetRequestPayload,
+        request_id: str,
+        requested_ip: str | None = None,
+    ) -> PasswordResetRequestResponse:
+        """Non-enumerating password reset request. Never fakes email delivery."""
+        email = _normalize_email(payload.email)
+        user = (
+            await db.execute(select(User).where(User.email == email))
+        ).scalar_one_or_none()
+
+        smtp_ready = settings.smtp_configured
+        delivery_status = "SMTP_NOT_CONFIGURED" if not smtp_ready else "SENT"
+
+        if user is not None and user.status == UserStatus.ACTIVE.value:
+            raw_token, _ = await cls.create_password_reset_token(
+                db,
+                settings=settings,
+                user=user,
+                request_id=request_id,
+                requested_ip=requested_ip,
+            )
+            if smtp_ready:
+                reset_base = settings.frontend_base_url.rstrip("/")
+                reset_link = f"{reset_base}/reset-password?token={raw_token}"
+                try:
+                    await asyncio.to_thread(
+                        cls._send_password_reset_email_sync,
+                        settings=settings,
+                        recipient_email=user.email,
+                        reset_link=reset_link,
+                        ttl_minutes=settings.password_reset_token_expire_minutes,
+                    )
+                except Exception:  # noqa: BLE001
+                    logger.warning(
+                        "SMTP password reset delivery failed",
+                        extra={"extra_data": {"request_id": request_id}},
+                    )
+                    delivery_status = "SMTP_DELIVERY_FAILED"
+
+        if not smtp_ready:
+            msg = (
+                "If an active account matches this email, a single-use reset token was generated. "
+                "Automatic email delivery is not configured on this server (SMTP_HOST and "
+                "SMTP_FROM_EMAIL must be configured to send real reset emails)."
+            )
+        elif delivery_status == "SMTP_DELIVERY_FAILED":
+            msg = (
+                "If an active account matches this email, the reset request was recorded, "
+                "but the server could not deliver the email via SMTP. Contact your administrator."
+            )
+        else:
+            msg = (
+                "If an active account matches this email, password reset instructions have been sent."
+            )
+
+        return PasswordResetRequestResponse(
+            accepted=True,
+            email_delivery_status=delivery_status,
+            smtp_configured=smtp_ready,
+            token_ttl_minutes=settings.password_reset_token_expire_minutes,
+            message=msg,
+        )
+
+    @classmethod
+    async def confirm_password_reset(
+        cls,
+        db: AsyncSession,
+        *,
+        settings: Settings,
+        payload: PasswordResetConfirmPayload,
+        request_id: str,
+    ) -> PasswordResetConfirmResponse:
+        """Consume a single-use reset token, update Argon2id hash, and revoke all refresh sessions."""
+        digest = hash_token(payload.token.strip())
+        record = (
+            await db.execute(
+                select(PasswordResetToken).where(PasswordResetToken.token_hash == digest)
+            )
+        ).scalar_one_or_none()
+        if record is None:
+            raise ValidationDomainError("Invalid or expired password reset token.")
+
+        if record.used_at is not None:
+            raise ValidationDomainError(
+                "This password reset link has already been used. Please request a new one."
+            )
+
+        now = utcnow()
+        if _ensure_aware_utc(record.expires_at) <= now:
+            raise ValidationDomainError(
+                "This password reset link has expired. Please request a new one."
+            )
+
+        user = (
+            await db.execute(select(User).where(User.id == record.user_id))
+        ).scalar_one_or_none()
+        if user is None or user.status != UserStatus.ACTIVE.value:
+            raise UnauthorizedError(
+                "This account is disabled or unavailable. Contact your organization administrator."
+            )
+
+        user.password_hash = hash_password(payload.new_password)
+        if user.auth_provider == AuthProviderType.GOOGLE.value:
+            user.auth_provider = AuthProviderType.HYBRID.value
+        record.used_at = now
+
+        # Revoke ALL active refresh sessions for this user across every organization
+        active_tokens = list(
+            (
+                await db.execute(
+                    select(RefreshToken).where(
+                        RefreshToken.user_id == user.id,
+                        RefreshToken.revoked_at.is_(None),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for tok in active_tokens:
+            tok.revoked_at = now
+
+        first_membership = (
+            await db.execute(
+                select(OrganizationMembership).where(
+                    OrganizationMembership.user_id == user.id,
+                    OrganizationMembership.status == MembershipStatus.ACTIVE.value,
+                )
+            )
+        ).scalars().first()
+        try:
+            if first_membership is not None:
+                async with AuditService.org_chain_guard(first_membership.organization_id):
+                    await db.flush()
+                    await AuditService.append_event(
+                        db,
+                        organization_id=first_membership.organization_id,
+                        actor_user_id=user.id,
+                        actor_email=user.email,
+                        action="AUTH_PASSWORD_RESET_COMPLETED",
+                        resource_type="user",
+                        resource_id=user.id,
+                        outcome=AuditOutcome.SUCCESS,
+                        request_id=request_id,
+                        execution_mode=settings.default_execution_mode,
+                        metadata={"revoked_sessions": len(active_tokens)},
+                    )
+                    await db.commit()
+            else:
+                await db.commit()
+        except Exception:
+            await db.rollback()
+            raise
+
+        return PasswordResetConfirmResponse(
+            reset_completed=True,
+            revoked_sessions=len(active_tokens),
+            message="Your password has been updated and all previous sessions have been signed out.",
+        )

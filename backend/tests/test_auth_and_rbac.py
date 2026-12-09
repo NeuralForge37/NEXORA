@@ -80,43 +80,79 @@ async def test_register_login_password_hashing_and_me(test_app, client: AsyncCli
 async def test_refresh_token_rotation_replay_detection_and_logout(client: AsyncClient) -> None:
     session = await register_org_admin(client, email="rotate@nexora.test")
     access_1 = session["tokens"]["access_token"]
-    refresh_1 = session["tokens"]["refresh_token"]
+    # Refresh token MUST NOT be exposed in JSON response body (HttpOnly cookie only)
+    assert "refresh_token" not in session["tokens"]
+    refresh_1 = client.cookies.get("nexora_refresh_token")
+    assert refresh_1 and len(refresh_1) >= 24
 
-    # Rotate refresh_1 -> refresh_2
-    rot_resp = await client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_1})
+    # Cross-origin CSRF attempts on cookie-authenticated endpoints MUST be rejected (403)
+    csrf_origin = await client.post(
+        "/api/v1/auth/refresh",
+        headers={"Origin": "https://evil-attacker.example"},
+    )
+    assert csrf_origin.status_code == 403
+    csrf_fetch = await client.post(
+        "/api/v1/auth/refresh",
+        headers={"Sec-Fetch-Site": "cross-site"},
+    )
+    assert csrf_fetch.status_code == 403
+
+    # Rotate refresh_1 -> refresh_2 via HttpOnly cookie ONLY
+    rot_resp = await client.post("/api/v1/auth/refresh", json={})
     assert rot_resp.status_code == 200
     tokens_2 = rot_resp.json()["data"]
-    refresh_2 = tokens_2["refresh_token"]
-    assert refresh_2 != refresh_1
+    assert "refresh_token" not in tokens_2
+    assert "httponly" in rot_resp.headers.get("set-cookie", "").lower()
+    refresh_2 = client.cookies.get("nexora_refresh_token")
+    assert refresh_2 and refresh_2 != refresh_1
 
-    # Replay attack: reuse already-rotated refresh_1 -> MUST reject AND revoke refresh_2!
-    replay_resp = await client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_1})
+    # Body-only refresh without HttpOnly cookie MUST be rejected (no insecure JS fallback)
+    client.cookies.clear()
+    body_only = await client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_2})
+    assert body_only.status_code == 401
+
+    # Replay attack: reuse already-rotated refresh_1 cookie -> MUST reject AND revoke refresh_2!
+    client.cookies.set("nexora_refresh_token", refresh_1, path="/api/v1/auth")
+    replay_resp = await client.post("/api/v1/auth/refresh", json={})
     assert replay_resp.status_code == 401
     assert "reuse detected" in replay_resp.json()["detail"].lower()
 
-    # Subsequent attempt with refresh_2 must ALSO fail because entire family was revoked
-    after_replay = await client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_2})
+    # Subsequent attempt with refresh_2 cookie must ALSO fail because entire family was revoked
+    client.cookies.set("nexora_refresh_token", refresh_2, path="/api/v1/auth")
+    after_replay = await client.post("/api/v1/auth/refresh", json={})
     assert after_replay.status_code == 401
 
-    # Fresh login + explicit logout revokes session
+    # Fresh login + explicit logout revokes session and clears HttpOnly cookie
+    client.cookies.clear()
     login_resp = await client.post(
         "/api/v1/auth/login",
         json={"email": "rotate@nexora.test", "password": "StrongPass123!"},
     )
     assert login_resp.status_code == 200
     fresh_tokens = login_resp.json()["data"]["tokens"]
+    assert "refresh_token" not in fresh_tokens
+    fresh_cookie = client.cookies.get("nexora_refresh_token")
+    assert fresh_cookie
+
+    logout_csrf = await client.post(
+        "/api/v1/auth/logout",
+        headers={
+            "Authorization": f"Bearer {fresh_tokens['access_token']}",
+            "Origin": "https://evil-attacker.example",
+        },
+    )
+    assert logout_csrf.status_code == 403
 
     logout_resp = await client.post(
         "/api/v1/auth/logout",
         headers={"Authorization": f"Bearer {fresh_tokens['access_token']}"},
-        json={"refresh_token": fresh_tokens["refresh_token"]},
     )
     assert logout_resp.status_code == 200
     assert logout_resp.json()["data"]["revoked_tokens"] >= 1
 
-    post_logout_refresh = await client.post(
-        "/api/v1/auth/refresh", json={"refresh_token": fresh_tokens["refresh_token"]}
-    )
+    # Replaying logged-out cookie must fail with 401
+    client.cookies.set("nexora_refresh_token", fresh_cookie, path="/api/v1/auth")
+    post_logout_refresh = await client.post("/api/v1/auth/refresh")
     assert post_logout_refresh.status_code == 401
     assert access_1 != fresh_tokens["access_token"]
 

@@ -102,3 +102,25 @@ async def create_model_pricing(
         request_id=ctx.request_id,
         execution_mode=request.app.state.settings.default_execution_mode,
     )
+
+
+@router.get("/traces/otel")
+async def export_otel_traces(
+    request: Request,
+    ctx: Annotated[AuthContext, Depends(require_permission(Permission.OBSERVABILITY_READ))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    window_hours: int = Query(default=24, ge=1, le=720),
+    limit: int = Query(default=50, ge=1, le=200),
+):
+    data = await ObservabilityService.export_otel_traces(
+        db,
+        organization_id=ctx.organization_id,
+        service_version=request.app.state.settings.app_version,
+        window_hours=window_hours,
+        limit=limit,
+    )
+    return build_envelope(
+        data,
+        request_id=ctx.request_id,
+        execution_mode=request.app.state.settings.default_execution_mode,
+    )

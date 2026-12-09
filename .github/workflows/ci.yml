@@ -49,9 +49,20 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       DATABASE_BACKEND: postgresql_pgvector
       DATABASE_URL: postgresql+psycopg://nexora_ci:nexora_ci_password@localhost:5432/nexora_ci
+      RATE_LIMITER_BACKEND: redis
+      REDIS_URL: redis://localhost:6379/0
       APP_ENV: test
       JWT_SECRET_KEY: ci-only-random-jwt-secret-key-at-least-32-chars
       VAULT_MASTER_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
@@ -90,3 +101,17 @@ jobs:
         run: npm run test
       - name: Vite production build
         run: npm run build
+
+  infra-and-postman-checks:
+    name: Docker Compose, Container Build & Postman Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose profiles syntax
+        run: docker compose -f infra/docker-compose.yml --profile core --profile scaling --profile automation config --quiet
+      - name: Validate Postman v2.1 collection & environment JSON
+        run: python3 -c "import json; c=json.load(open('postman/NEXORA_API_v1.postman_collection.json')); e=json.load(open('postman/NEXORA_Local.postman_environment.json')); assert 'v2.1.0' in c['info']['schema'] and len(c['item'])>=15 and e['values']"
+      - name: Build backend container image
+        run: docker build -f infra/backend.Dockerfile -t nexora-backend:ci .
+      - name: Build frontend container image
+        run: docker build -f infra/frontend.Dockerfile -t nexora-frontend:ci .

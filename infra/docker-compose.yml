@@ -1,0 +1,101 @@
+# NEXORA Modular Monolith — Opt-In Resource-Friendly Profiles
+# Profiles:
+#   core       : PostgreSQL 16 + pgvector, NEXORA Backend API, NEXORA Frontend SPA
+#   scaling    : Optional Redis 7 for future multi-worker distributed rate limiting
+#   automation : Optional external self-hosted n8n engine (honors n8n SUL — never embedded)
+#
+# NOTE: Do NOT start full Docker stacks locally on 8 GB RAM Windows hosts; use SQLite fallback locally
+#       or run PostgreSQL + Docker validation in GitHub Actions CI.
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    profiles: ["core"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nexora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-nexora}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - nexora_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nexora} -d ${POSTGRES_DB:-nexora}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ..
+      dockerfile: infra/backend.Dockerfile
+    profiles: ["core"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DEFAULT_EXECUTION_MODE: ${DEFAULT_EXECUTION_MODE:-SIMULATION}
+      BETA_MODE_ENABLED: ${BETA_MODE_ENABLED:-false}
+      OWNER_EMAILS: ${OWNER_EMAILS:-}
+      DATABASE_BACKEND: postgresql_pgvector
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-nexora}:${POSTGRES_PASSWORD:-CHANGE_ME_POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-nexora}
+      RATE_LIMITER_BACKEND: ${RATE_LIMITER_BACKEND:-memory}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      REDIS_FAIL_CLOSED_AUTH: ${REDIS_FAIL_CLOSED_AUTH:-true}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-CHANGE_ME_MIN_32_CHARS_RANDOM_SECRET}
+      VAULT_MASTER_KEY: ${VAULT_MASTER_KEY:-MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:8080}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      UVICORN_WORKERS: ${UVICORN_WORKERS:-2}
+    stop_grace_period: 35s
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+          cpus: "1.50"
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: infra/frontend.Dockerfile
+    profiles: ["core"]
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  redis:
+    image: redis:7-alpine
+    profiles: ["scaling"]
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  n8n:
+    image: n8nio/n8n:latest
+    profiles: ["automation"]
+    restart: unless-stopped
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - nexora_n8n_data:/home/node/.n8n
+
+volumes:
+  nexora_pgdata:
+  nexora_n8n_data:

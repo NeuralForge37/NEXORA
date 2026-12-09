@@ -4,6 +4,15 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) ve [Semantic V
 
 ---
 
+## [Unreleased — Product Completion & Commercial Readiness] - 2026-12-08
+
+### Added & Hardened (Aşama 12 Sonrası Ürün Tamamlama)
+- **Native Gemini Function Calling (`google-genai 1.75.0`):** `sanitize_json_schema_for_gemini`, `AutomaticFunctionCallingConfig(disable=True)`, çok turlu kayıpsız `provider_history` (`thought_signature` + `FunctionResponse`), tüm yerleşik araç argümanlarında `extra="forbid"`, yapılandırılmış çıktı + araç çağrısı uyumu, Windows sistem CA TLS doğrulaması, sınırlı `503` retry (`429` yeniden denenmez), `AgentsPage.tsx` Live Execution & Tool-Call Inspector (`LIVE-01–LIVE-07`, `gemini-3.5-flash-lite` ile 7/7 doğrulandı).
+- **Modül 28 — AI Reliability Lab Canlı Gemini Kapısı & Release Gate UI:** Yerleşik `rl-gemini-live-acceptance` (`LIVE-01–LIVE-07`, `LIVE_GEMINI_ACCEPTANCE`) paketi, izole geçici in-memory SQLite + sentetik PII-free `NexoraLiveGeminiTargetBundle`, `429 RESOURCE_EXHAUSTED` kota dürüstlüğü (`NOT_TESTED`/`BLOCKED`), `/api/v1/reliability-lab/release-gate` içinde `SIMULATION` vs `LIVE` kesin ayrımı ve `ReliabilityLabPage.tsx` üzerinde Release Gate Özeti + sürüm/koşu kimliği/zaman/SHA-256 kanıt görünürlüğü.
+- **Merkezi TR/EN Yerelleştirme & Sistem Tanılama (`frontend/src/shared/i18n/`):** Kalıcı (`localStorage`) Türkçe/İngilizce dil seçici (Ayarlar + üst çubuk + giriş/kayıt), tüm 28 sayfa/menü/hata/boş durum bileşenlerinde dil uyumu ve aksiyon odaklı kullanıcı yönlendirmesi; `/api/v1/system/environment` ve `SettingsPage.tsx` üzerinde NEXORA sürümü, build numarası, çalışma modu, API adresi, yerel geliştirme portu, canlı backend sağlık/DB bağlantısı ve aktif AI sağlayıcısı görünürlüğü.
+- **`.env` Virgüllü Liste Düzeltmesi:** `config.py` içinde `CORS_ORIGINS` ve allowlist alanlarına `NoDecode` eklenerek `.env.example` dosyasından doğrudan kopyalanan `.env` dosyalarıyla sorunsuz başlangıç sağlandı.
+- **Portföy Vitrini & Ticari Hazırlık Belgeleri:** Gerçek NEXORA arayüzünden sentetik verilerle alınmış 12 ürün ekran görüntüsü (`docs/screenshots/01..12_*.png`), `docs/screenshots/PORTFOLIO_SHOWCASE.md` (lisans seçenekleri analizi dahil, `LICENSE` proje sahibinin onayına bırakıldı), `docs/architecture/COMMERCIAL_READINESS_AND_WEBSITE_PLAN.md` (Stitch/Figma Make web sitesi ekran planı dahil) ve güncellenmiş `README.md`, `MODULE_REGISTRY.md`, `docs/testing/README.md`, `.gitignore` (`*.bak`).
+
 ## [0.12.0-stage12] - 2026-12-08
 
 ### Final Acceptance & Controlled Local Release (Aşama 12)

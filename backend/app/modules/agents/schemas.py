@@ -15,8 +15,10 @@ class AgentCreateRequest(BaseModel):
     workspace_id: str | None = Field(default=None, max_length=36)
     role_type: AgentRoleType = AgentRoleType.GENERAL
     description: str = Field(default="", max_length=1000)
-    provider: Literal["simulation", "gemini"] = "simulation"
-    model_name: str = Field(default="nexora-sim-deterministic-v1", min_length=2, max_length=80)
+    provider: Literal[
+        "simulation", "gemini", "openai", "anthropic", "nvidia_nim", "openai_compatible"
+    ] = "simulation"
+    model_name: str = Field(default="nexora-sim-deterministic-v1", min_length=2, max_length=120)
     prompt_template_id: str | None = Field(default=None, max_length=36)
     system_instructions: str = Field(default="", max_length=4000)
     allowed_tools: list[str] = Field(default_factory=list)
@@ -50,6 +52,8 @@ class AgentResponse(BaseModel):
 class AgentRunRequest(BaseModel):
     input_text: str = Field(min_length=1, max_length=6000)
     workspace_id: str | None = Field(default=None, max_length=36)
+    session_id: str | None = Field(default=None, min_length=2, max_length=80)
+    memory_window: int = Field(default=6, ge=0, le=20)
 
 
 class AgentExecutionStepResponse(BaseModel):

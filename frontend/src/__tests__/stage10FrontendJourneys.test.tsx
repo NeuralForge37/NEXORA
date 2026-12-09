@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "../app/AppShell";
+import { AgentsPage } from "../modules/agents/AgentsPage";
 import { LoginPage } from "../modules/auth/LoginPage";
 import { DashboardPage } from "../modules/dashboard/DashboardPage";
 import { ObservabilityPage } from "../modules/observability/ObservabilityPage";
@@ -23,6 +24,8 @@ let mockPermissions = new Set<string>([
   "reports:read",
   "reports:export",
   "agents:read",
+  "agents:manage",
+  "agents:run",
   "workflows:read",
   "approvals:read",
   "security:read",
@@ -80,6 +83,8 @@ describe("Stage 10 Frontend Critical User Journeys (DOM & RBAC)", () => {
       "reports:read",
       "reports:export",
       "agents:read",
+      "agents:manage",
+      "agents:run",
       "workflows:read",
       "approvals:read",
       "security:read",
@@ -388,5 +393,119 @@ describe("Stage 10 Frontend Critical User Journeys (DOM & RBAC)", () => {
     });
     expect(container.textContent).toContain("Reliability & AI Telemetry Report");
     expect(container.textContent).toContain("Financial ROI is UNAVAILABLE");
+  });
+
+  it("renders AgentsPage Live Execution & Tool-Call Inspector with planned calls and PASS/BLOCKED status", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/agents/tools/catalog")) {
+        return Promise.resolve(
+          mockJsonResponse([
+            {
+              name: "crm_search_companies",
+              description: "Search CRM",
+              required_permission: "crm:read",
+              requires_human_approval: false,
+              timeout_seconds: 5,
+              args_schema: {},
+            },
+          ])
+        );
+      }
+      if (url.includes("/agents/executions")) {
+        return Promise.resolve(
+          mockJsonResponse([
+            {
+              id: "exec-live-1",
+              organization_id: "org-1",
+              workspace_id: "ws-1",
+              agent_id: "ag-1",
+              provider: "gemini",
+              model_name: "gemini-3.5-flash-lite",
+              execution_mode: "LIVE",
+              status: "COMPLETED",
+              input_text: "Find Solstice Aerospace",
+              output_text: "Found Solstice Aerospace.",
+              structured_output_json: null,
+              error_message: null,
+              rounds_used: 2,
+              tool_calls_used: 1,
+              input_tokens: 120,
+              output_tokens: 35,
+              duration_ms: 820,
+              created_at: new Date().toISOString(),
+              completed_at: new Date().toISOString(),
+              steps: [
+                {
+                  id: "st-1",
+                  step_index: 1,
+                  step_type: "LLM_CALL",
+                  tool_name: null,
+                  status: "COMPLETED",
+                  input_summary_json: { round: 1, provider: "gemini", model: "gemini-3.5-flash-lite" },
+                  output_summary_json: {
+                    planned_tools: ["crm_search_companies"],
+                    planned_calls: [{ tool_name: "crm_search_companies", arguments: { search: "Solstice" } }],
+                  },
+                  error_message: null,
+                  created_at: new Date().toISOString(),
+                },
+                {
+                  id: "st-2",
+                  step_index: 2,
+                  step_type: "TOOL_CALL",
+                  tool_name: "crm_search_companies",
+                  status: "COMPLETED",
+                  input_summary_json: { arguments: { search: "Solstice" } },
+                  output_summary_json: { count: 1, keys: ["items"] },
+                  error_message: null,
+                  created_at: new Date().toISOString(),
+                },
+              ],
+            },
+          ])
+        );
+      }
+      if (url.includes("/agents/multi-runs")) {
+        return Promise.resolve(mockJsonResponse([]));
+      }
+      return Promise.resolve(
+        mockJsonResponse([
+          {
+            id: "ag-1",
+            organization_id: "org-1",
+            workspace_id: "ws-1",
+            name: "Gemini Live Agent",
+            role_type: "GENERAL",
+            description: "Live test",
+            provider: "gemini",
+            model_name: "gemini-3.5-flash-lite",
+            prompt_template_id: null,
+            system_instructions: "Use tools",
+            allowed_tools: ["crm_search_companies"],
+            max_rounds: 3,
+            max_tool_calls: 3,
+            timeout_seconds: 20,
+            output_schema_name: null,
+            status: "ACTIVE",
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          },
+        ])
+      );
+    });
+
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <AgentsPage />
+        </MemoryRouter>
+      );
+    });
+    expect(container.textContent).toContain("Live Execution & Tool-Call Inspector");
+    expect(container.textContent).toContain("PASS (COMPLETED)");
+    expect(container.textContent).toContain("gemini-3.5-flash-lite");
+    expect(container.textContent).toContain("crm_search_companies");
+    expect(container.textContent).toContain("exec-live-1");
   });
 });

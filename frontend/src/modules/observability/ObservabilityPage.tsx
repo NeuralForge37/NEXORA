@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Download, RefreshCw } from "lucide-react";
 import { useAuth } from "../../app/AuthContext";
 import { apiRequest, ApiError } from "../../shared/api/client";
 import {
@@ -7,16 +8,27 @@ import {
   LoadingState,
   SuccessBanner,
 } from "../../shared/components/StatusWidgets";
+import { useLocale } from "../../shared/i18n/LocaleContext";
 import type {
   ModelPricingItem,
   ObservabilitySummaryData,
 } from "../../shared/types/api";
 
+interface OtelExportPayload {
+  schema_version?: string;
+  span_count?: number;
+  resourceSpans?: Array<Record<string, unknown>>;
+  [key: string]: unknown;
+}
+
 export function ObservabilityPage() {
   const { hasPermission } = useAuth();
+  const { t, tx } = useLocale();
   const [windowHours, setWindowHours] = useState(24);
   const [summary, setSummary] = useState<ObservabilitySummaryData | null>(null);
   const [pricing, setPricing] = useState<ModelPricingItem[]>([]);
+  const [otelExport, setOtelExport] = useState<OtelExportPayload | null>(null);
+  const [exportingOtel, setExportingOtel] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,15 +53,64 @@ export function ObservabilityPage() {
       setSummary(sumRes.data);
       setPricing(prRes.data.items);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load Observability dashboard.");
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : tx("Failed to load Observability dashboard.", "Gözlemlenebilirlik paneli yüklenemedi.")
+      );
     } finally {
       setLoading(false);
     }
-  }, [windowHours]);
+  }, [tx, windowHours]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  async function handleExportOtel() {
+    setExportingOtel(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const res = await apiRequest<OtelExportPayload>(
+        `/observability/traces/otel?window_hours=${windowHours}&limit=50`
+      );
+      setOtelExport(res.data);
+      const spanCount =
+        typeof res.data.span_count === "number"
+          ? res.data.span_count
+          : Array.isArray(res.data.resourceSpans)
+            ? res.data.resourceSpans.length
+            : 0;
+      setSuccess(
+        tx(
+          `Exported OpenTelemetry OTLP/JSON traces (${spanCount} span/resource record(s), zero secrets/prompts).`,
+          `OpenTelemetry OTLP/JSON izleri dışa aktarıldı (${spanCount} iz/kaynak kaydı, sıfır gizli veri/istem).`
+        )
+      );
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : tx("Failed to export OpenTelemetry traces.", "OpenTelemetry izleri dışa aktarılamadı.")
+      );
+    } finally {
+      setExportingOtel(false);
+    }
+  }
+
+  function handleDownloadOtelJson() {
+    if (!otelExport) return;
+    const blob = new Blob([JSON.stringify(otelExport, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `nexora-otel-traces-${windowHours}h.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   async function handleSavePricing(e: React.FormEvent) {
     e.preventDefault();
@@ -69,16 +130,31 @@ export function ObservabilityPage() {
           source_note: sourceNote,
         }),
       });
-      setSuccess(`Saved model pricing for ${providerKey}/${modelName}.`);
+      setSuccess(
+        tx(
+          `Saved model pricing for ${providerKey}/${modelName}.`,
+          `${providerKey}/${modelName} için model fiyatlandırması kaydedildi.`
+        )
+      );
       await loadAll();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to save model pricing.");
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : tx("Failed to save model pricing.", "Model fiyatlandırması kaydedilemedi.")
+      );
     } finally {
       setSaving(false);
     }
   }
 
-  if (loading || !summary) return <LoadingState label="Loading Monitoring & Observability..." />;
+  if (loading || !summary) {
+    return (
+      <LoadingState
+        label={tx("Loading Monitoring & Observability...", "İzleme ve Gözlemlenebilirlik yükleniyor...")}
+      />
+    );
+  }
 
   const apiLat = summary.api.latency;
   const aiEst = summary.ai_agents.estimated_cost;
@@ -87,14 +163,12 @@ export function ObservabilityPage() {
     <div className="page-container">
       <div className="page-header">
         <div>
-          <h1>Monitoring &amp; Observability</h1>
-          <p className="muted">
-            Module 21 — Lightweight runtime telemetry, API latency percentiles, AI token &amp; cost transparency, and subsystem health. Every metric carries explicit provenance.
-          </p>
+          <h1>{t("page.observability.title")}</h1>
+          <p className="page-subtitle">{t("page.observability.subtitle")}</p>
         </div>
         <div className="topbar-controls">
-          <label htmlFor="obs-window" style={{ fontSize: 13, fontWeight: 600 }}>
-            Window:
+          <label htmlFor="obs-window" style={{ fontSize: 12.5, fontWeight: 600 }}>
+            {tx("Window:", "Pencere:")}
           </label>
           <select
             id="obs-window"
@@ -103,14 +177,28 @@ export function ObservabilityPage() {
             value={windowHours}
             onChange={(e) => setWindowHours(Number(e.target.value))}
           >
-            <option value={1}>Last 1 hour</option>
-            <option value={6}>Last 6 hours</option>
-            <option value={24}>Last 24 hours</option>
-            <option value={72}>Last 72 hours</option>
-            <option value={168}>Last 7 days</option>
+            <option value={1}>{tx("Last 1 hour", "Son 1 saat")}</option>
+            <option value={6}>{tx("Last 6 hours", "Son 6 saat")}</option>
+            <option value={24}>{tx("Last 24 hours", "Son 24 saat")}</option>
+            <option value={72}>{tx("Last 72 hours", "Son 72 saat")}</option>
+            <option value={168}>{tx("Last 7 days", "Son 7 gün")}</option>
           </select>
+          <button
+            type="button"
+            className="btn"
+            disabled={exportingOtel}
+            onClick={() => void handleExportOtel()}
+          >
+            <Download size={14} />
+            <span>
+              {exportingOtel
+                ? tx("Exporting OTLP...", "OTLP Dışa Aktarılıyor...")
+                : tx("Export OTLP Traces (JSON)", "OTLP İzlerini Dışa Aktar (JSON)")}
+            </span>
+          </button>
           <button type="button" className="btn btn-primary" onClick={() => void loadAll()}>
-            Refresh
+            <RefreshCw size={14} />
+            <span>{t("common.refresh")}</span>
           </button>
         </div>
       </div>
@@ -118,34 +206,34 @@ export function ObservabilityPage() {
       <ErrorBanner error={error} onDismiss={() => setError(null)} />
       <SuccessBanner message={success} />
 
-      <div className="grid-cards">
-        <div className="card">
-          <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>API Requests &amp; Error Rate</div>
-          <div style={{ fontSize: 26, fontWeight: 700 }}>
+      <div className="kpi-strip">
+        <div className="kpi-card">
+          <div className="kpi-label">{tx("API Requests & Error Rate", "API İstekleri ve Hata Oranı")}</div>
+          <div className="kpi-value" style={{ fontSize: 22 }}>
             {summary.api.total_requests} req ·{" "}
             {summary.api.error_rate_pct === null ? "N/A" : `${summary.api.error_rate_pct}% err`}
           </div>
-          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            {summary.api.provenance} · {summary.api.error_count} error responses
+          <div className="kpi-meta">
+            {summary.api.provenance} · {summary.api.error_count} {tx("error responses", "hata yanıtı")}
           </div>
         </div>
 
-        <div className="card">
-          <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>API Latency (avg / p95 / p99)</div>
-          <div style={{ fontSize: 22, fontWeight: 700 }}>
+        <div className="kpi-card accent-lime">
+          <div className="kpi-label">{tx("API Latency (avg / p95 / p99)", "API Gecikmesi (ort / p95 / p99)")}</div>
+          <div className="kpi-value" style={{ fontSize: 20 }}>
             {apiLat.avg_ms === null ? "N/A" : `${apiLat.avg_ms}ms`} /{" "}
             {apiLat.p95_ms === null ? "N/A" : `${apiLat.p95_ms}ms`} /{" "}
             {apiLat.p99_ms === null ? "N/A" : `${apiLat.p99_ms}ms`}
           </div>
-          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            {apiLat.provenance} · {apiLat.sample_count} samples
-            {apiLat.p95_ms === null ? " (p95/p99 require ≥5 samples)" : ""}
+          <div className="kpi-meta">
+            {apiLat.provenance} · {apiLat.sample_count} {tx("samples", "örnek")}
+            {apiLat.p95_ms === null ? tx(" (p95/p99 require ≥5 samples)", " (p95/p99 için ≥5 örnek gerekir)") : ""}
           </div>
         </div>
 
-        <div className="card">
-          <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>Workflows &amp; AI Success</div>
-          <div style={{ fontSize: 22, fontWeight: 700 }}>
+        <div className="kpi-card accent-amber">
+          <div className="kpi-label">{tx("Workflows & AI Success", "İş Akışı ve AI Başarısı")}</div>
+          <div className="kpi-value" style={{ fontSize: 20 }}>
             WF:{" "}
             {summary.workflows.success_rate_pct === null
               ? "N/A"
@@ -155,41 +243,82 @@ export function ObservabilityPage() {
               ? "N/A"
               : `${summary.ai_agents.success_rate_pct}%`}
           </div>
-          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            {summary.workflows.total_runs} workflow runs · {summary.ai_agents.total_executions} AI runs
+          <div className="kpi-meta">
+            {summary.workflows.total_runs} {tx("workflow runs", "iş akışı")} ·{" "}
+            {summary.ai_agents.total_executions} {tx("AI runs", "AI çalıştırması")}
           </div>
         </div>
 
-        <div className="card">
-          <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>AI Tokens &amp; Estimated Cost</div>
-          <div style={{ fontSize: 22, fontWeight: 700 }}>
+        <div className="kpi-card accent-magenta">
+          <div className="kpi-label">{tx("AI Tokens & Estimated Cost", "AI Token ve Tahmini Maliyet")}</div>
+          <div className="kpi-value" style={{ fontSize: 20 }}>
             {summary.ai_agents.tokens.total_tokens} tok ·{" "}
-            {aiEst.estimated_cost_usd === null ? "UNKNOWN" : `$${aiEst.estimated_cost_usd.toFixed(6)}`}
+            {aiEst.estimated_cost_usd == null || typeof aiEst.estimated_cost_usd !== "number"
+              ? "UNKNOWN"
+              : `$${aiEst.estimated_cost_usd.toFixed(6)}`}
           </div>
-          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            Tokens: {summary.ai_agents.tokens.provenance} · Cost: {aiEst.provenance} ({aiEst.status})
+          <div className="kpi-meta">
+            {tx("Tokens:", "Token:")} {summary.ai_agents.tokens.provenance} · {tx("Cost:", "Maliyet:")}{" "}
+            {aiEst.provenance} ({aiEst.status})
           </div>
         </div>
       </div>
 
+      {otelExport && (
+        <section className="card" style={{ marginTop: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+            <h2 style={{ margin: 0, fontSize: 16 }}>
+              {tx("OpenTelemetry OTLP/JSON Trace Export (W3C + gen_ai.*)", "OpenTelemetry OTLP/JSON İz Çıktısı (W3C + gen_ai.*)")}
+            </h2>
+            <button type="button" className="btn btn-primary" onClick={handleDownloadOtelJson}>
+              <Download size={14} />
+              <span>{tx("Download JSON File", "JSON Dosyasını İndir")}</span>
+            </button>
+          </div>
+          <pre
+            className="mono"
+            style={{
+              margin: 0,
+              padding: 12,
+              background: "var(--nx-surface-elevated)",
+              border: "1px solid var(--nx-outline-subtle)",
+              borderRadius: "var(--radius-sm)",
+              maxHeight: 260,
+              overflow: "auto",
+              fontSize: 11.5,
+            }}
+          >
+            {JSON.stringify(otelExport, null, 2)}
+          </pre>
+        </section>
+      )}
+
       <section className="card" style={{ marginTop: 16 }}>
-        <h2>Endpoint Health &amp; Latency ({summary.api.endpoints.length})</h2>
+        <h2 style={{ marginTop: 0, fontSize: 16 }}>
+          {tx(
+            `Endpoint Health & Latency (${summary.api.endpoints.length})`,
+            `Uç Nokta Sağlığı ve Gecikmesi (${summary.api.endpoints.length})`
+          )}
+        </h2>
         {summary.api.endpoints.length === 0 ? (
           <EmptyState
-            title="No API request telemetry yet"
-            description="Per-endpoint latency and error rates populate automatically as requests arrive."
+            title={tx("No API request telemetry yet", "Henüz API istek telemetrisi yok")}
+            description={tx(
+              "Per-endpoint latency and error rates populate automatically as requests arrive.",
+              "İstekler geldikçe uç nokta gecikmeleri ve hata oranları otomatik olarak dolar."
+            )}
           />
         ) : (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Method &amp; Route</th>
-                  <th>Health</th>
-                  <th>Requests</th>
-                  <th>Error Rate</th>
-                  <th>Avg (ms)</th>
-                  <th>p95 (ms)</th>
+                  <th>{tx("Method & Route", "Metot ve Rota")}</th>
+                  <th>{tx("Health", "Sağlık")}</th>
+                  <th>{tx("Requests", "İstek")}</th>
+                  <th>{tx("Error Rate", "Hata Oranı")}</th>
+                  <th>{tx("Avg (ms)", "Ort (ms)")}</th>
+                  <th>{tx("p95 (ms)", "p95 (ms)")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -204,7 +333,7 @@ export function ObservabilityPage() {
                     <td className="mono">{ep.request_count}</td>
                     <td className="mono">{ep.error_rate_pct}%</td>
                     <td className="mono">{ep.latency.avg_ms ?? "N/A"}</td>
-                    <td className="mono">{ep.latency.p95_ms ?? "N/A (<5 samples)"}</td>
+                    <td className="mono">{ep.latency.p95_ms ?? tx("N/A (<5 samples)", "Yok (<5 örnek)")}</td>
                   </tr>
                 ))}
               </tbody>
@@ -213,22 +342,30 @@ export function ObservabilityPage() {
         )}
       </section>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 16, marginTop: 16 }}>
+      <div className="grid-cards" style={{ marginTop: 16 }}>
         <section className="card">
-          <h2>AI Usage Breakdown by Model</h2>
+          <h2 style={{ marginTop: 0, fontSize: 16 }}>
+            {tx("AI Usage Breakdown by Model", "Modele Göre AI Kullanım Dağılımı")}
+          </h2>
           <p className="muted">{aiEst.note}</p>
           {summary.ai_agents.by_model.length === 0 ? (
-            <EmptyState title="No AI executions in window" description="Run an AI agent to observe measured token usage and pricing." />
+            <EmptyState
+              title={tx("No AI executions in window", "Bu pencerede AI çalıştırması yok")}
+              description={tx(
+                "Run an AI agent to observe measured token usage and pricing.",
+                "Ölçülen token kullanımını ve fiyatlandırmayı görmek için bir AI ajanı çalıştırın."
+              )}
+            />
           ) : (
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Provider / Model</th>
-                    <th>Runs</th>
-                    <th>Tokens (In/Out)</th>
-                    <th>Cost Status</th>
-                    <th>Est. USD</th>
+                    <th>{tx("Provider / Model", "Sağlayıcı / Model")}</th>
+                    <th>{tx("Runs", "Çalıştırma")}</th>
+                    <th>{tx("Tokens (In/Out)", "Token (Giriş/Çıkış)")}</th>
+                    <th>{tx("Cost Status", "Maliyet Durumu")}</th>
+                    <th>{tx("Est. USD", "Tahmini USD")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -243,7 +380,9 @@ export function ObservabilityPage() {
                       </td>
                       <td>{m.cost_status}</td>
                       <td className="mono">
-                        {m.estimated_cost_usd === null ? "UNKNOWN" : `$${m.estimated_cost_usd.toFixed(6)}`}
+                        {m.estimated_cost_usd == null || typeof m.estimated_cost_usd !== "number"
+                          ? "UNKNOWN"
+                          : `$${m.estimated_cost_usd.toFixed(6)}`}
                       </td>
                     </tr>
                   ))}
@@ -254,52 +393,61 @@ export function ObservabilityPage() {
         </section>
 
         <section className="card">
-          <h2>Model Pricing Registry ({pricing.length})</h2>
+          <h2 style={{ marginTop: 0, fontSize: 16 }}>
+            {tx(`Model Pricing Registry (${pricing.length})`, `Model Fiyatlandırma Kaydı (${pricing.length})`)}
+          </h2>
           {hasPermission("observability:manage") && (
             <form onSubmit={handleSavePricing} className="form-stack" style={{ marginBottom: 14 }}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
                 <label>
-                  Provider
+                  {tx("Provider", "Sağlayıcı")}
                   <input className="input" value={providerKey} onChange={(e) => setProviderKey(e.target.value)} required />
                 </label>
                 <label>
-                  Model Name
+                  {tx("Model Name", "Model Adı")}
                   <input className="input" value={modelName} onChange={(e) => setModelName(e.target.value)} required />
                 </label>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
                 <label>
-                  In $/1k tok
+                  {tx("In $/1k tok", "Giriş $/1k tok")}
                   <input className="input" type="number" step="0.0001" min="0" value={inputCost} onChange={(e) => setInputCost(e.target.value)} required />
                 </label>
                 <label>
-                  Out $/1k tok
+                  {tx("Out $/1k tok", "Çıkış $/1k tok")}
                   <input className="input" type="number" step="0.0001" min="0" value={outputCost} onChange={(e) => setOutputCost(e.target.value)} required />
                 </label>
                 <label>
-                  Version
+                  {t("common.version")}
                   <input className="input" value={pricingVersion} onChange={(e) => setPricingVersion(e.target.value)} required />
                 </label>
               </div>
               <label>
-                Source Note
+                {tx("Source Note", "Kaynak Notu")}
                 <input className="input" value={sourceNote} onChange={(e) => setSourceNote(e.target.value)} />
               </label>
               <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? "Saving..." : "Save Model Pricing"}
+                {saving
+                  ? tx("Saving...", "Kaydediliyor...")
+                  : tx("Save Model Pricing", "Model Fiyatlandırmasını Kaydet")}
               </button>
             </form>
           )}
           {pricing.length === 0 ? (
-            <p className="muted">No active pricing configured. AI costs remain honestly UNKNOWN.</p>
+            <p className="muted">
+              {tx(
+                "No active pricing configured. AI costs remain honestly UNKNOWN.",
+                "Aktif fiyatlandırma tanımlı değil. AI maliyetleri dürüstçe UNKNOWN (bilinmiyor) kalır."
+              )}
+            </p>
           ) : (
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Model</th>
-                    <th>In / Out ($/1k)</th>
-                    <th>Version</th>
+                    <th>{tx("Model", "Model")}</th>
+                    <th>{tx("In / Out ($/1k)", "Giriş / Çıkış ($/1k)")}</th>
+                    <th>{t("common.version")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -322,7 +470,9 @@ export function ObservabilityPage() {
       </div>
 
       <section className="card" style={{ marginTop: 16 }}>
-        <h2>Metric Provenance Classification</h2>
+        <h2 style={{ marginTop: 0, fontSize: 16 }}>
+          {tx("Metric Provenance Classification", "Metrik Kaynak Sınıflandırması")}
+        </h2>
         <ul style={{ margin: 0, paddingLeft: 18 }}>
           {Object.entries(summary.metric_classification_legend).map(([k, desc]) => (
             <li key={k}>
