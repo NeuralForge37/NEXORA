@@ -186,7 +186,9 @@ class DatabaseManager:
             def _set_sqlite_pragmas(dbapi_connection: Any, _connection_record: Any) -> None:
                 cursor = dbapi_connection.cursor()
                 cursor.execute("PRAGMA foreign_keys=ON")
-                cursor.execute("PRAGMA busy_timeout=5000")
+                cursor.execute("PRAGMA busy_timeout=15000")
+                if ":memory:" not in database_url:
+                    cursor.execute("PRAGMA journal_mode=WAL")
                 cursor.close()
 
         self.session_factory = async_sessionmaker(

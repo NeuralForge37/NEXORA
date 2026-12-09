@@ -9,7 +9,7 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import request_id_ctx
-from app.core.rate_limit import InMemorySlidingWindowLimiter
+from app.core.rate_limit import InMemorySlidingWindowLimiter, RedisSlidingWindowLimiter
 from app.core.rbac import AuthContext, Permission, get_db, require_permission
 from app.core.schemas import build_envelope
 from app.modules.whatsapp.schemas import (
@@ -355,16 +355,20 @@ async def receive_meta_whatsapp_webhook(
 ):
     settings = request.app.state.settings
     if settings.rate_limit_enabled:
-        limiter: InMemorySlidingWindowLimiter = request.app.state.rate_limiter
+        limiter: InMemorySlidingWindowLimiter | RedisSlidingWindowLimiter = (
+            request.app.state.rate_limiter
+        )
         client_host = request.client.host if request.client else "unknown"
-        limit, remaining, reset_at = limiter.check(
+        limit, remaining, reset_at, backend_name = await limiter.check_async(
             key=f"whatsapp_webhook:{account_id}:{client_host}",
             max_requests=settings.whatsapp_rate_limit_max_requests,
             window_seconds=settings.whatsapp_rate_limit_window_seconds,
+            fail_mode="closed",
         )
         response.headers["X-RateLimit-Limit"] = str(limit)
         response.headers["X-RateLimit-Remaining"] = str(remaining)
         response.headers["X-RateLimit-Reset"] = str(reset_at)
+        response.headers["X-RateLimit-Backend"] = backend_name
 
     req_id = getattr(request.state, "request_id", request_id_ctx.get())
     raw_body = await request.body()

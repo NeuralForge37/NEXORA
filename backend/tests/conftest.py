@@ -42,6 +42,7 @@ def make_test_settings(
         gemini_mode="SIMULATION",
         llm_provider="simulation",
         rate_limit_enabled=rate_limit_enabled,
+        rate_limiter_backend="memory",
         auth_rate_limit_max_requests=auth_rate_limit_max_requests,
         auth_rate_limit_window_seconds=60,
         log_format="json",

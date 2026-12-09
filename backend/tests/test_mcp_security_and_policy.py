@@ -117,14 +117,16 @@ def test_stdio_disabled_by_default_and_command_injection_prevention(tmp_path: pa
         validate_stdio_config({"command": "python", "args": []}, settings=enabled_settings)
 
     # Shell interpreter denied even if passed as absolute path
+    shell_bin = r"C:\Windows\System32\cmd.exe" if sys.platform.startswith("win") else "/bin/sh"
+    shell_args = ["/c", "dir"] if sys.platform.startswith("win") else ["-c", "ls"]
     shell_settings = Settings(
         app_env="test",
         mcp_stdio_enabled=True,
-        mcp_stdio_allowed_executables=[r"C:\Windows\System32\cmd.exe"],
+        mcp_stdio_allowed_executables=[shell_bin],
     )
     with pytest.raises(ForbiddenError):
         validate_stdio_config(
-            {"command": r"C:\Windows\System32\cmd.exe", "args": ["/c", "dir"]},
+            {"command": shell_bin, "args": shell_args},
             settings=shell_settings,
         )
 
